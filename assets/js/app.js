@@ -963,6 +963,100 @@
     });
   }
 
+  function requireEditorAccess(onAuthorized) {
+    if (API.isEditorUnlocked()) {
+      onAuthorized();
+      return;
+    }
+    openAccessCodeModal(onAuthorized);
+  }
+
+  function openSuperadminDeleteModal(entity, id, itemLabel, onDeleted) {
+    openModal('🛡️ Persetujuan Superadmin Diperlukan', `
+      <form id="superadminDeleteForm">
+        <p style="margin-top:0;color:var(--text-muted);font-size:0.9rem">
+          Penghapusan <strong>${escapeHtml(itemLabel)}</strong> tidak dapat dibatalkan dan memerlukan persetujuan akun <strong>Superadmin</strong>.
+        </p>
+        <div class="public-form-grid" style="margin-bottom:12px">
+          <div class="form-group">
+            <label>Username Superadmin *</label>
+            <input type="text" id="saUsername" class="input-control" placeholder="mis. admin" required autocomplete="off">
+          </div>
+          <div class="form-group">
+            <label>Password Superadmin *</label>
+            <input type="password" id="saPassword" class="input-control" placeholder="Password superadmin..." required autocomplete="off">
+          </div>
+        </div>
+        <div id="saDeleteError" style="color:var(--berry-red);font-size:0.86rem;margin-bottom:12px" hidden></div>
+        <div style="display:flex;justify-content:flex-end;gap:10px">
+          <button type="button" id="saCancelBtn" class="btn btn-outline">Batal</button>
+          <button type="submit" id="saConfirmDelBtn" class="btn btn-berry">🗑️ Setujui &amp; Hapus Permanen</button>
+        </div>
+      </form>
+    `);
+
+    const userInp = document.getElementById('saUsername');
+    const passInp = document.getElementById('saPassword');
+    const errEl = document.getElementById('saDeleteError');
+    userInp.focus();
+    document.getElementById('saCancelBtn').addEventListener('click', closeModal);
+
+    document.getElementById('superadminDeleteForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errEl.hidden = true;
+      const btn = document.getElementById('saConfirmDelBtn');
+      btn.disabled = true;
+      btn.textContent = 'Memverifikasi...';
+
+      const username = userInp.value.trim();
+      const password = passInp.value;
+
+      try {
+        if (API.hasApiUrl() && !isLocalFallbackMode()) {
+          const loginRes = await API.postRequest({
+            action: 'login',
+            username,
+            password
+          });
+          if (!loginRes.user || loginRes.user.role !== 'superadmin') {
+            throw new Error('Ditolak: Hanya akun dengan peran Superadmin yang dapat menyetujui penghapusan.');
+          }
+          await API.postRequest({
+            action: 'deleteEntity',
+            token: loginRes.token,
+            entity,
+            id
+          });
+          API.invalidatePublicCache();
+          const fresh = await API.getPublicBootstrap(true);
+          STATE.data = fresh.data;
+        } else {
+          if (username.toLowerCase() !== 'admin' || password !== 'Racketroot@2026!') {
+            throw new Error('Kredensial Superadmin tidak valid.');
+          }
+          if (entity === 'Plant_Journals') {
+            const list = (STATE.data.journals || []).filter((x) => x.id !== id);
+            STATE.data.journals = list;
+            saveLocalEntityFallback('racketroot_local_journals', list);
+          } else if (entity === 'Plant_Schedules') {
+            const list = (STATE.data.schedules || []).filter((x) => x.id !== id);
+            STATE.data.schedules = list;
+            saveLocalEntityFallback('racketroot_local_schedules', list);
+          }
+        }
+        closeModal();
+        showPublicToast(`${itemLabel} berhasil dihapus atas persetujuan Superadmin.`, 'info');
+        if (onDeleted) onDeleted();
+      } catch (err) {
+        errEl.textContent = err.message || 'Persetujuan Superadmin gagal.';
+        errEl.hidden = false;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🗑️ Setujui & Hapus Permanen';
+      }
+    });
+  }
+
   // 5B. JURNAL PERTUMBUHAN (PUBLIK + MODE EDITOR)
   function renderJurnal() {
     if (!window.RacketrootJournal) {
@@ -971,17 +1065,14 @@
     }
     window.RacketrootJournal.render(appRoot, STATE.data, {
       isPublicMode: true,
-      canEdit: API.isEditorUnlocked(),
-      onUnlockRequest: () => openAccessCodeModal(() => renderJurnal()),
-      onLockRequest: () => {
-        API.clearEditorToken();
-        showPublicToast('Mode Editor dikunci kembali. Tampilan kembali ke Mode Publik.', 'info');
-        renderJurnal();
-      },
       onOpenPhoto: (url, title) => openPhotoModal(url, title),
-      openCreateJournal: (plants) => openJournalFormModal(null, plants),
-      openEditJournal: (rec, plants) => openJournalFormModal(rec, plants),
-      deleteJournal: (id) => handleDeleteJournal(id)
+      openCreateJournal: (plants) => requireEditorAccess(() => openJournalFormModal(null, plants)),
+      openEditJournal: (rec, plants) => requireEditorAccess(() => openJournalFormModal(rec, plants)),
+      deleteJournal: (id) => {
+        const rec = (STATE.data.journals || []).find((x) => x.id === id);
+        const label = rec ? `Jurnal ${rec.plant_name} (${rec.observation_date})` : 'Catatan Jurnal';
+        openSuperadminDeleteModal('Plant_Journals', id, label, () => renderJurnal());
+      }
     });
   }
 
@@ -1252,7 +1343,6 @@
   }
 
   function renderJadwal() {
-    const canEdit = API.isEditorUnlocked();
     const schedules = (STATE.data.schedules || []).slice()
       .sort((a, b) => Number(a.day_order || 99) - Number(b.day_order || 99));
 
@@ -1267,23 +1357,6 @@
 
     appRoot.innerHTML = `
       <section class="section">
-        <div class="editor-access-banner no-print ${canEdit ? 'unlocked' : 'locked'}">
-          <div class="editor-access-info">
-            <span class="editor-access-badge">${canEdit ? '🔓 Mode Editor Aktif' : '🔒 Mode Publik (Lihat Saja)'}</span>
-            <small>${canEdit
-              ? 'Anda dapat mengedit jadwal harian, menambah anggota piket, atau menambah minggu baru.'
-              : 'Jadwal piket dapat dilihat seluruh anggota. Masukkan Kode Akses untuk mengubah jadwal secara dinamis.'}</small>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            ${canEdit ? `
-              <button type="button" id="schAddBtn" class="btn btn-berry" style="padding:9px 16px;min-height:40px">+ Tambah Jadwal Hari</button>
-              <button type="button" id="schLockBtn" class="btn btn-outline" style="padding:9px 14px;min-height:40px">🔒 Kunci</button>
-            ` : `
-              <button type="button" id="schUnlockBtn" class="btn btn-berry" style="padding:9px 16px;min-height:40px">🔑 Masukkan Kode Akses</button>
-            `}
-          </div>
-        </div>
-
         <div class="schedule-hero">
           <div class="schedule-hero-text">
             <span class="badge" style="background:rgba(255,255,255,0.22);color:#fff;margin-bottom:8px">🏸 Ekstrakurikuler Bulutangkis • RACKETROOT</span>
@@ -1303,7 +1376,10 @@
               <button type="button" class="tab-btn ${STATE.scheduleWeek === w ? 'active' : ''}" data-sch-week="${escapeHtml(w)}">📅 ${escapeHtml(w)}</button>
             `).join('')}
           </div>
-          <button type="button" id="schPrintBtn" class="btn btn-outline no-print" style="padding:8px 14px;min-height:38px">🖨️ Cetak Jadwal</button>
+          <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" id="schPrintBtn" class="btn btn-outline" style="padding:8px 14px;min-height:38px">🖨️ Cetak Jadwal</button>
+            <button type="button" id="schAddBtn" class="btn btn-berry" style="padding:8px 16px;min-height:38px">+ Tambah Jadwal</button>
+          </div>
         </div>
 
         ${weekItems.length ? `
@@ -1317,12 +1393,10 @@
                       <span class="schedule-week-tag">${escapeHtml(day.week_label || 'Minggu Pertama')}</span>
                       <h3>${escapeHtml(day.day_name)}</h3>
                     </div>
-                    ${canEdit ? `
-                      <div style="display:flex;gap:6px">
-                        <button type="button" class="btn-sm edit" data-sch-edit="${escapeHtml(day.id)}">✏️ Edit</button>
-                        <button type="button" class="btn-sm del" data-sch-del="${escapeHtml(day.id)}">Hapus</button>
-                      </div>
-                    ` : `<span class="schedule-day-count">${members.length} Petugas</span>`}
+                    <div class="no-print" style="display:flex;gap:6px">
+                      <button type="button" class="btn-sm edit" data-sch-edit="${escapeHtml(day.id)}">✏️ Edit</button>
+                      <button type="button" class="btn-sm del" data-sch-del="${escapeHtml(day.id)}">Hapus</button>
+                    </div>
                   </div>
 
                   <ol class="schedule-member-list">
@@ -1359,30 +1433,22 @@
     const printBtn = document.getElementById('schPrintBtn');
     if (printBtn) printBtn.addEventListener('click', () => window.print());
 
-    const unlockBtn = document.getElementById('schUnlockBtn');
-    if (unlockBtn) unlockBtn.addEventListener('click', () => openAccessCodeModal(() => renderJadwal()));
-
-    const lockBtn = document.getElementById('schLockBtn');
-    if (lockBtn) {
-      lockBtn.addEventListener('click', () => {
-        API.clearEditorToken();
-        showPublicToast('Mode Editor dikunci kembali.', 'info');
-        renderJadwal();
-      });
-    }
-
     const addBtn = document.getElementById('schAddBtn');
-    if (addBtn) addBtn.addEventListener('click', () => openScheduleFormModal(null, STATE.scheduleWeek));
+    if (addBtn) addBtn.addEventListener('click', () => requireEditorAccess(() => openScheduleFormModal(null, STATE.scheduleWeek)));
 
     appRoot.querySelectorAll('[data-sch-edit]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const item = schedules.find((x) => x.id === btn.dataset.schEdit);
-        if (item) openScheduleFormModal(item, item.week_label);
+        if (item) requireEditorAccess(() => openScheduleFormModal(item, item.week_label));
       });
     });
 
     appRoot.querySelectorAll('[data-sch-del]').forEach((btn) => {
-      btn.addEventListener('click', () => handleDeleteSchedule(btn.dataset.schDel));
+      btn.addEventListener('click', () => {
+        const item = schedules.find((x) => x.id === btn.dataset.schDel);
+        const label = item ? `Jadwal ${item.day_name} (${item.week_label})` : 'Jadwal Piket';
+        openSuperadminDeleteModal('Plant_Schedules', btn.dataset.schDel, label, () => renderJadwal());
+      });
     });
   }
 

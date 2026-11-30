@@ -323,6 +323,9 @@ function handleVerifyAccessCode(inputCode) {
 function requireAuthOrEditor(token, allowedRoles, entityName, op) {
   var payload = verifyToken(token);
   if (payload && payload.scope === 'public_editor') {
+    if (op === 'delete') {
+      throw new Error('Penghapusan data memerlukan persetujuan Superadmin.');
+    }
     if (entityName !== 'Plant_Journals' && entityName !== 'Plant_Schedules') {
       throw new Error('Kode akses editor hanya berlaku untuk Jurnal Pertumbuhan dan Jadwal Piket.');
     }

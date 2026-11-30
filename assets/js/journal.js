@@ -127,7 +127,6 @@ window.RacketrootJournal = (function () {
   function render(container, dataObj, callbacks) {
     const cb = callbacks || {};
     const isPublicMode = Boolean(cb.isPublicMode);
-    const canEdit = cb.canEdit !== undefined ? Boolean(cb.canEdit) : true;
 
     const allJournals = (dataObj.Plant_Journals || dataObj.journals || []).slice()
       .sort((a, b) => String(b.observation_date || '').localeCompare(String(a.observation_date || '')));
@@ -177,7 +176,7 @@ window.RacketrootJournal = (function () {
                 <th>Umur &amp; Kondisi</th>
                 <th>Tinggi / Daun</th>
                 <th>Perawatan &amp; Catatan</th>
-                ${canEdit ? '<th class="no-print">Aksi</th>' : ''}
+                <th class="no-print">Aksi</th>
               </tr>
             </thead>
             <tbody>
@@ -214,14 +213,12 @@ window.RacketrootJournal = (function () {
                       ${r.pest_disease ? `<br><small style="color:var(--berry-red)"><strong>⚠️ Hama:</strong> ${escapeHtml(r.pest_disease)}</small>` : ''}
                       ${r.progress_notes ? `<br><small style="color:var(--text-muted)">${escapeHtml(r.progress_notes)}</small>` : ''}
                     </td>
-                    ${canEdit ? `
-                      <td class="no-print">
-                        <div class="action-btns">
-                          <button class="btn-sm edit" data-jedit="${escapeHtml(r.id)}">Edit</button>
-                          <button class="btn-sm del" data-jdel="${escapeHtml(r.id)}">Hapus</button>
-                        </div>
-                      </td>
-                    ` : ''}
+                    <td class="no-print">
+                      <div class="action-btns">
+                        <button class="btn-sm edit" data-jedit="${escapeHtml(r.id)}">Edit</button>
+                        <button class="btn-sm del" data-jdel="${escapeHtml(r.id)}">Hapus</button>
+                      </div>
+                    </td>
                   </tr>
                 `;
               }).join('')}
@@ -287,28 +284,7 @@ window.RacketrootJournal = (function () {
       ` : '<p style="color:var(--text-muted)">Belum ada dokumentasi foto perkembangan yang tersimpan.</p>';
     }
 
-    const accessBarHtml = isPublicMode ? `
-      <div class="editor-access-banner no-print ${canEdit ? 'unlocked' : 'locked'}">
-        <div class="editor-access-info">
-          <span class="editor-access-badge">${canEdit ? '🔓 Mode Editor Aktif' : '🔒 Mode Publik (Lihat Saja)'}</span>
-          <small>${canEdit
-            ? 'Anda memiliki akses untuk menambah, mengedit, dan menghapus catatan jurnal.'
-            : 'Publik hanya dapat melihat & mengunduh rekap. Masukkan Kode Akses untuk menambah, mengedit, atau menghapus.'}</small>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          ${canEdit ? `
-            <button type="button" id="jAddBtn" class="btn btn-berry" style="padding:9px 16px;min-height:40px">+ Catat Jurnal Baru</button>
-            <button type="button" id="jLockBtn" class="btn btn-outline" style="padding:9px 14px;min-height:40px">🔒 Kunci</button>
-          ` : `
-            <button type="button" id="jUnlockBtn" class="btn btn-berry" style="padding:9px 16px;min-height:40px">🔑 Masukkan Kode Akses</button>
-          `}
-        </div>
-      </div>
-    ` : '';
-
     container.innerHTML = `
-      ${accessBarHtml}
-
       <div class="print-only-header">
         <h2>🌱 RACKETROOT — Rekap Jurnal Pertumbuhan Tanaman</h2>
         <p>Dicetak pada: ${new Date().toLocaleDateString('id-ID', { dateStyle: 'long' })} • Total Catatan: ${filtered.length}</p>
@@ -333,7 +309,7 @@ window.RacketrootJournal = (function () {
           </label>
           <button type="button" id="jExportCsvBtn" class="btn btn-outline" style="padding:8px 14px;min-height:38px">📥 Download CSV</button>
           <button type="button" id="jPrintPdfBtn" class="btn btn-outline" style="padding:8px 14px;min-height:38px">🖨️ Cetak / PDF</button>
-          ${!isPublicMode ? `<button type="button" id="jAddBtn" class="btn btn-berry" style="padding:8px 16px;min-height:38px">+ Catat Jurnal Baru</button>` : ''}
+          <button type="button" id="jAddBtn" class="btn btn-berry" style="padding:8px 16px;min-height:38px">+ Tambah Jurnal</button>
         </div>
       </div>
 
