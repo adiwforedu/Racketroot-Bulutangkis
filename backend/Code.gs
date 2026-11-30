@@ -1,5 +1,5 @@
 /**
- * GREENPEDIA – Backend Google Apps Script Web App
+ * ROCKETROOT – Backend Google Apps Script Web App
  * Arsitektur: REST-like JSON API (doGet & doPost) + Google Sheets DB + Google Drive Storage
  *
  * Keamanan:
@@ -10,10 +10,10 @@
  * - LockService mencegah race condition saat operasi CRUD.
  */
 
-var SPREADSHEET_ID_PROP = 'GREENPEDIA_SPREADSHEET_ID';
-var APP_SECRET_PROP = 'GREENPEDIA_APP_SECRET';
-var DRIVE_FOLDER_PROP = 'GREENPEDIA_DRIVE_FOLDER_ID';
-var BACKUP_FOLDER_PROP = 'GREENPEDIA_BACKUP_FOLDER_ID';
+var SPREADSHEET_ID_PROP = 'ROCKETROOT_SPREADSHEET_ID';
+var APP_SECRET_PROP = 'ROCKETROOT_APP_SECRET';
+var DRIVE_FOLDER_PROP = 'ROCKETROOT_DRIVE_FOLDER_ID';
+var BACKUP_FOLDER_PROP = 'ROCKETROOT_BACKUP_FOLDER_ID';
 
 /**
  * Definisi skema 12 Sheet wajib beserta kolom-kolomnya.
@@ -96,7 +96,7 @@ function doGet(e) {
     var action = params.action || 'health';
 
     if (action === 'health') {
-      return jsonResponse({ ok: true, service: 'GREENPEDIA API', version: '1.0.0', timestamp: nowIso() });
+      return jsonResponse({ ok: true, service: 'ROCKETROOT API', version: '1.0.0', timestamp: nowIso() });
     }
 
     if (action === 'getPublicBootstrap') {
@@ -411,7 +411,7 @@ function getSpreadsheet() {
     props.setProperty(SPREADSHEET_ID_PROP, active.getId());
     return active;
   }
-  throw new Error('Spreadsheet belum terhubung. Jalankan fungsi setupGreenpediaDatabase() terlebih dahulu.');
+  throw new Error('Spreadsheet belum terhubung. Jalankan fungsi setupRocketrootDatabase() terlebih dahulu.');
 }
 
 function validateEntityName(entity) {
@@ -718,9 +718,9 @@ function uploadBase64ImageToDrive(fileName, mimeType, base64Data, username) {
   if (decoded.length > 3.5 * 1024 * 1024) {
     throw new Error('Ukuran gambar melebihi batas 3 MB.');
   }
-  var safeName = (fileName || 'greenpedia-img').replace(/[^a-zA-Z0-9._-]/g, '_');
+  var safeName = (fileName || 'rocketroot-img').replace(/[^a-zA-Z0-9._-]/g, '_');
   var blob = Utilities.newBlob(decoded, mimeType, Date.now() + '_' + (username || 'admin') + '_' + safeName);
-  var folder = getOrCreateFolder(DRIVE_FOLDER_PROP, 'GREENPEDIA_Media');
+  var folder = getOrCreateFolder(DRIVE_FOLDER_PROP, 'ROCKETROOT_Media');
   var file = folder.createFile(blob);
   file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
 
@@ -734,9 +734,9 @@ function uploadBase64ImageToDrive(fileName, mimeType, base64Data, username) {
 
 function createSpreadsheetBackup(username) {
   var ss = getSpreadsheet();
-  var folder = getOrCreateFolder(BACKUP_FOLDER_PROP, 'GREENPEDIA_Backups');
+  var folder = getOrCreateFolder(BACKUP_FOLDER_PROP, 'ROCKETROOT_Backups');
   var stamp = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyyMMdd_HHmmss');
-  var copyFile = DriveApp.getFileById(ss.getId()).makeCopy('GREENPEDIA_Backup_' + stamp + '_by_' + username, folder);
+  var copyFile = DriveApp.getFileById(ss.getId()).makeCopy('ROCKETROOT_Backup_' + stamp + '_by_' + username, folder);
   return {
     backupId: copyFile.getId(),
     backupName: copyFile.getName(),
@@ -804,15 +804,15 @@ function nowIso() {
 // SETUP DATABASE AWAL & SEED DATA STROBERI (JALANKAN SEKALI DI EDITOR GAS)
 // ============================================================================
 
-function setupGreenpediaDatabase() {
+function setupRocketrootDatabase() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   if (!ss) {
-    ss = SpreadsheetApp.create('GREENPEDIA_Database');
+    ss = SpreadsheetApp.create('ROCKETROOT_Database');
   }
   PropertiesService.getScriptProperties().setProperty(SPREADSHEET_ID_PROP, ss.getId());
   getAppSecret();
-  getOrCreateFolder(DRIVE_FOLDER_PROP, 'GREENPEDIA_Media');
-  getOrCreateFolder(BACKUP_FOLDER_PROP, 'GREENPEDIA_Backups');
+  getOrCreateFolder(DRIVE_FOLDER_PROP, 'ROCKETROOT_Media');
+  getOrCreateFolder(BACKUP_FOLDER_PROP, 'ROCKETROOT_Backups');
 
   Object.keys(SHEETS_SCHEMA).forEach(function (sheetName) {
     var sheet = ss.getSheetByName(sheetName);
@@ -835,7 +835,7 @@ function setupGreenpediaDatabase() {
 
   seedInitialAdminUser();
   seedStrawberryData();
-  Logger.log('Setup GREENPEDIA selesai. Spreadsheet ID: ' + ss.getId());
+  Logger.log('Setup ROCKETROOT selesai. Spreadsheet ID: ' + ss.getId());
 }
 
 function seedInitialAdminUser() {
@@ -850,7 +850,7 @@ function seedInitialAdminUser() {
   var ss = getSpreadsheet();
   var sheet = ss.getSheetByName('Admin_Users');
   sheet.appendRow([
-    'USR-ADMIN001', 'admin', 'Administrator Greenpedia', 'admin@greenpedia.sch.id',
+    'USR-ADMIN001', 'admin', 'Administrator Rocketroot', 'admin@rocketroot.sch.id',
     'superadmin', salt, hash, 'true', '', now, now
   ]);
   Logger.log('Akun admin awal dibuat -> username: admin | password sementara: ' + defaultPass + ' (SEGERA GANTI SETELAH LOGIN!)');
@@ -950,7 +950,7 @@ function seedStrawberryData() {
     'Mengupas perbedaan antara buah berry sejati dan buah agregat semu pada tanaman stroberi berdasarkan struktur bunga.',
     'Dalam kehidupan sehari-hari, kita menyebut stroberi sebagai buah berry. Namun dalam ilmu botani, buah berry sejati (true berry) berkembang dari satu bakal buah (ovarium) tunggal dengan banyak biji di dalam daging buahnya—contohnya tomat, anggur, dan pisang.\n\nSebaliknya, bunga stroberi memiliki banyak putik terpisah pada satu dasar bunga (reseptakel). Bagian merah manis yang kita makan sebenarnya adalah reseptakel yang membesar, sedangkan buah sejatinya adalah titik-titik kecil keras bernama achene yang menempel di permukaan luar. Oleh karena itu, secara ilmiah stroberi diklasifikasikan sebagai buah agregat semu (aggregate accessory fruit).',
     'https://images.unsplash.com/photo-1518635017498-87f514b751ba?auto=format&fit=crop&w=900&q=80',
-    'Tim Edukasi Botani Greenpedia',
+    'Tim Edukasi Botani Rocketroot',
     '2026-10-15',
     'Published', now, now
   ]);
@@ -963,7 +963,7 @@ function seedStrawberryData() {
     'Bagaimana sensor kelembapan, fertigasi tetes otomatis, dan kecerdasan artifisial meningkatkan produktivitas stroberi.',
     'Budidaya stroberi sangat sensitif terhadap fluktuasi suhu dan kelembapan media tanam. Di era Pertanian 4.0, petani modern dan laboratorium sekolah memanfaatkan mikrokontroler serta sensor kelembapan tanah (soil moisture sensor) untuk mengatur irigasi tetes secara otomatis.\n\nSelain itu, teknologi Kecerdasan Artifisial (AI) berbasis computer vision kini digunakan untuk mendeteksi tingkat kematangan buah stroberi dan gejala awal serangan penyakit bercak daun secara real-time melalui kamera.',
     'https://images.unsplash.com/photo-1595855759920-86582396756a?auto=format&fit=crop&w=900&q=80',
-    'Tim KKA SMA Greenpedia',
+    'Tim KKA SMA Rocketroot',
     '2026-11-02',
     'Published', now, now
   ]);
@@ -975,7 +975,7 @@ function seedStrawberryData() {
     'Morfologi Tumbuhan',
     'Diagram bagian-bagian utama tanaman stroberi mulai dari akar serabut, crown, stolon, daun trifoliate, bunga sempurna, hingga buah semu (achene).',
     'assets/img/infografis-stroberi.svg',
-    'Ilustrasi Edukasi GREENPEDIA',
+    'Ilustrasi Edukasi ROCKETROOT',
     'Published', now, now
   ]);
 
@@ -1030,10 +1030,10 @@ function seedStrawberryData() {
 
   // Settings
   var defaultSettings = [
-    ['SET-01', 'site_title', 'GREENPEDIA', 'Judul utama aplikasi'],
+    ['SET-01', 'site_title', 'ROCKETROOT', 'Judul utama aplikasi'],
     ['SET-02', 'site_subtitle', 'Ensiklopedia Digital Tanaman & Jurnal Pertumbuhan', 'Subjudul aplikasi'],
     ['SET-03', 'institution_name', 'Program Pendidikan Koding & Kecerdasan Artifisial (KKA) Jenjang SMA', 'Nama institusi pengembang'],
-    ['SET-04', 'about_purpose', 'GREENPEDIA dikembangkan sebagai media pembelajaran interaktif berbasis web untuk menjembatani literasi sains biologi/botani dengan teknologi informasi dan kecerdasan artifisial bagi peserta didik SMA.', 'Tujuan pengembangan aplikasi']
+    ['SET-04', 'about_purpose', 'ROCKETROOT dikembangkan sebagai media pembelajaran interaktif berbasis web untuk menjembatani literasi sains biologi/botani dengan teknologi informasi dan kecerdasan artifisial bagi peserta didik SMA.', 'Tujuan pengembangan aplikasi']
   ];
   defaultSettings.forEach(function (s) {
     ss.getSheetByName('Settings').appendRow([s[0], s[1], s[2], s[3], now]);
