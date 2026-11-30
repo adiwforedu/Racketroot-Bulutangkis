@@ -11,39 +11,77 @@
   <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body>
-  <div id="dataSourceBar" class="data-source-bar" hidden></div>
-
-  <header class="site-header">
-    <div class="container navbar">
-      <a href="#beranda" class="brand" data-nav="beranda">
-        <span class="brand-logo" aria-hidden="true">🌱</span>
-        <span>GREENPEDIA</span>
-      </a>
-
-      <button class="mobile-toggle" id="mobileToggle" aria-label="Buka menu navigasi" aria-expanded="false">☰</button>
-
-      <ul class="nav-links" id="navLinks">
-        <li><a href="#beranda" class="nav-link active" data-nav="beranda">Beranda</a></li>
-        <li><a href="#ensiklopedia" class="nav-link" data-nav="ensiklopedia">Ensiklopedia Tanaman</a></li>
-        <li><a href="#budidaya" class="nav-link" data-nav="budidaya">Panduan Budidaya</a></li>
-        <li><a href="#multimedia" class="nav-link" data-nav="multimedia">Galeri Multimedia</a></li>
-        <li><a href="#artikel" class="nav-link" data-nav="artikel">Artikel &amp; Pengetahuan</a></li>
-        <li><a href="#tentang" class="nav-link" data-nav="tentang">Tentang Aplikasi</a></li>
-      </ul>
-
-      <div class="nav-actions">
-        <a href="admin.html" class="btn-admin-entry" title="Buka Dashboard Admin & Jurnal Tanaman">
-          🔐 Admin &amp; Jurnal
+  <div class="app-shell">
+    <!-- Sidebar Kiri (Plantify Style) -->
+    <aside class="app-sidebar" id="appSidebar" aria-label="Navigasi Utama">
+      <div class="sidebar-top">
+        <a href="#beranda" class="brand" data-nav="beranda">
+          <span class="brand-logo" aria-hidden="true">🌱</span>
+          <span>GREENPEDIA</span>
         </a>
+        <button class="sidebar-close-btn" id="sidebarCloseBtn" aria-label="Tutup menu">✕</button>
       </div>
-    </div>
-  </header>
 
-  <main id="appRoot" class="container" aria-live="polite">
-    <div class="section">
-      <div class="info-panel">Memuat data GREENPEDIA...</div>
+      <nav class="sidebar-nav" id="navLinks">
+        <a href="#beranda" class="nav-link active" data-nav="beranda"><span>🏠</span> Beranda</a>
+        <a href="#ensiklopedia" class="nav-link" data-nav="ensiklopedia"><span>🪴</span> Ensiklopedia Tanaman</a>
+        <a href="#budidaya" class="nav-link" data-nav="budidaya"><span>📋</span> Panduan Budidaya</a>
+        <a href="#multimedia" class="nav-link" data-nav="multimedia"><span>🎬</span> Galeri Multimedia</a>
+
+        <div class="sidebar-divider">PENGETAHUAN</div>
+        <a href="#artikel" class="nav-link" data-nav="artikel"><span>📰</span> Artikel &amp; Info</a>
+        <a href="#tentang" class="nav-link" data-nav="tentang"><span>ℹ️</span> Tentang Aplikasi</a>
+      </nav>
+
+      <div class="sidebar-help-card">
+        <div class="help-floating-icon">🔐</div>
+        <h4>Panel Admin &amp; Jurnal</h4>
+        <p>Kelola data tanaman, multimedia, dan jurnal pertumbuhan harian.</p>
+        <a href="admin.html" class="help-cta-btn">Buka Dashboard</a>
+      </div>
+    </aside>
+
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <!-- Area Konten Utama -->
+    <div class="app-main-wrap">
+      <header class="app-topbar">
+        <div class="topbar-left">
+          <button class="mobile-toggle" id="mobileToggle" aria-label="Buka menu navigasi" aria-expanded="false">☰</button>
+          <div>
+            <h2 class="topbar-greeting" id="topbarTitle">Selamat Datang di GREENPEDIA</h2>
+            <p class="topbar-sub" id="topbarSub">Ensiklopedia Digital Tanaman &amp; Edukasi Botani</p>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <div class="topbar-search">
+            <span aria-hidden="true">🔍</span>
+            <input type="search" id="globalSearchInput" placeholder="Cari tanaman atau artikel..." aria-label="Pencarian cepat">
+          </div>
+          <a href="admin.html" class="btn-admin-entry" title="Buka Dashboard Admin & Jurnal">
+            🔐 Admin &amp; Jurnal
+          </a>
+        </div>
+      </header>
+
+      <main id="appRoot" class="app-content" aria-live="polite">
+        <div class="info-panel">Memuat data GREENPEDIA...</div>
+      </main>
+
+      <footer class="site-footer">
+        <div>
+          <strong>🌱 GREENPEDIA</strong> • Ensiklopedia Digital Tanaman &amp; Jurnal Pertumbuhan
+        </div>
+        <div class="footer-links">
+          <a href="#ensiklopedia">Ensiklopedia</a>
+          <a href="#budidaya">Budidaya</a>
+          <a href="#multimedia">Multimedia</a>
+          <a href="admin.html">Dashboard Admin</a>
+        </div>
+      </footer>
     </div>
-  </main>
+  </div>
 
   <div class="modal-backdrop" id="publicModal" role="dialog" aria-modal="true" aria-labelledby="publicModalTitle">
     <div class="modal-box">
@@ -54,23 +92,6 @@
       <div id="publicModalBody"></div>
     </div>
   </div>
-
-  <footer class="site-footer">
-    <div class="container footer-grid">
-      <div>
-        <strong style="font-size:1.15rem;color:#fff">🌱 GREENPEDIA</strong>
-        <p style="margin:6px 0 0;font-size:0.9rem;opacity:0.85" id="footerSubtitle">
-          Ensiklopedia Digital Tanaman &amp; Jurnal Pertumbuhan – Literasi Botani &amp; KKA SMA
-        </p>
-      </div>
-      <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:0.9rem">
-        <a href="#ensiklopedia" style="color:#d8f3dc">Ensiklopedia</a>
-        <a href="#budidaya" style="color:#d8f3dc">Panduan Budidaya</a>
-        <a href="#multimedia" style="color:#d8f3dc">Multimedia</a>
-        <a href="admin.html" style="color:#ffb3ba;font-weight:700">Dashboard Admin</a>
-      </div>
-    </div>
-  </footer>
 
   <script src="assets/js/config.js"></script>
   <script src="assets/data/seed-strawberry.js"></script>

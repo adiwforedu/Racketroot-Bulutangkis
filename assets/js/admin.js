@@ -113,13 +113,13 @@
       ]
     },
     Videos: {
-      label: 'Video Grafis (YouTube)',
+      label: 'Video Edukasi (Multi-Platform)',
       columns: ['title', 'category_tag', 'duration', 'status'],
       fields: [
         { name: 'plant_id', label: 'Tanaman Terkait', type: 'relation', relEntity: 'Plants', relLabel: 'local_name' },
         { name: 'title', label: 'Judul Video', type: 'text', required: true },
-        { name: 'category_tag', label: 'Kategori Video', type: 'text' },
-        { name: 'youtube_url', label: 'URL YouTube', type: 'text', required: true, full: true },
+        { name: 'category_tag', label: 'Kategori / Platform (mis. Tutorial Budidaya / TikTok / IG)', type: 'text' },
+        { name: 'youtube_url', label: 'URL Video (YouTube, TikTok, Instagram, Google Drive, Vimeo, MP4)', type: 'url', required: true, full: true },
         { name: 'duration', label: 'Durasi (misal 08:45)', type: 'text' },
         { name: 'description', label: 'Deskripsi Video', type: 'textarea', full: true },
         { name: 'status', label: 'Status Publikasi', type: 'select', options: ['Published', 'Draft'] }
@@ -237,7 +237,21 @@
   }
 
   function init() {
-    apiUrlInput.value = API.getApiUrl();
+    const savedApi = API.getApiUrl();
+    apiUrlInput.value = savedApi;
+    const apiUrlBox = document.getElementById('apiUrlBox');
+    const apiUrlNote = document.getElementById('apiUrlConfiguredNote');
+    const toggleApiBtn = document.getElementById('toggleApiUrlBtn');
+
+    if (API.hasApiUrl()) {
+      apiUrlBox.hidden = true;
+      apiUrlNote.hidden = false;
+    }
+    if (toggleApiBtn) {
+      toggleApiBtn.addEventListener('click', () => {
+        apiUrlBox.hidden = !apiUrlBox.hidden;
+      });
+    }
     document.getElementById('adminModalClose').addEventListener('click', closeModal);
     adminModal.addEventListener('click', (e) => { if (e.target === adminModal) closeModal(); });
 
@@ -329,11 +343,36 @@
     await loadAdminData();
   }
 
+  function applyAdminBranding() {
+    const rows = ADMIN_STATE.data.Settings || [];
+    const getS = (k, def) => {
+      const f = rows.find((r) => r.setting_key === k);
+      return (f && f.setting_value) ? f.setting_value : def;
+    };
+    const siteTitle = getS('site_title', 'GREENPEDIA');
+    const brandIcon = getS('brand_icon', '🌱');
+
+    const adminBrandEl = document.querySelector('.admin-brand');
+    if (adminBrandEl) {
+      adminBrandEl.innerHTML = `<span>${escapeHtml(brandIcon)}</span><span>${escapeHtml(siteTitle)}</span>`;
+    }
+    const mobileBarTitle = document.querySelector('.mobile-admin-bar strong');
+    if (mobileBarTitle) {
+      mobileBarTitle.textContent = `${brandIcon} ${siteTitle} Admin`;
+    }
+    const u = ADMIN_STATE.user || {};
+    const rawName = u.fullName || u.username || 'Admin';
+    const dynamicName = rawName.replace(/greenpedia/gi, siteTitle);
+    adminUserBadge.textContent = `Masuk sebagai: ${dynamicName} (Peran: ${u.role || 'admin'})`;
+    document.title = `Dashboard Admin – ${siteTitle}`;
+  }
+
   async function loadAdminData() {
     adminContent.innerHTML = '<div class="admin-card">Memuat data dari Google Sheets...</div>';
     try {
       const res = await API.postRequest({ action: 'getAdminBootstrap', token: API.getToken() });
       ADMIN_STATE.data = res.data || {};
+      applyAdminBranding();
       renderSection();
     } catch (err) {
       showToast(err.message, 'error');
@@ -361,9 +400,353 @@
       });
       return;
     }
+    if (sec === 'Settings') {
+      sectionHeading.textContent = 'Pengaturan Tampilan, Menu & Situs';
+      renderSettingsManager();
+      return;
+    }
     const schema = ENTITY_SCHEMAS[sec];
     sectionHeading.textContent = schema ? schema.label : sec;
     renderEntityTable(sec);
+  }
+
+  async function upsertSetting(key, value, description) {
+    const rows = ADMIN_STATE.data.Settings || [];
+    const existing = rows.find((r) => r.setting_key === key);
+    if (existing) {
+      await API.postRequest({
+        action: 'updateEntity',
+        token: API.getToken(),
+        entity: 'Settings',
+        id: existing.id,
+        payload: { setting_key: key, setting_value: value, description: description || existing.description || '' }
+      });
+    } else {
+      await API.postRequest({
+        action: 'createEntity',
+        token: API.getToken(),
+        entity: 'Settings',
+        payload: { setting_key: key, setting_value: value, description: description || '' }
+      });
+    }
+  }
+
+  function renderSettingsManager() {
+    const rows = ADMIN_STATE.data.Settings || [];
+    const getVal = (k, def) => {
+      const f = rows.find((r) => r.setting_key === k);
+      return f ? f.setting_value : def;
+    };
+
+    const defaultMenus = [
+      { id: 'beranda', label: 'Beranda', icon: '🏠', target: 'beranda', group: '' },
+      { id: 'ensiklopedia', label: 'Ensiklopedia Tanaman', icon: '🪴', target: 'ensiklopedia', group: '' },
+      { id: 'budidaya', label: 'Panduan Budidaya', icon: '📋', target: 'budidaya', group: '' },
+      { id: 'multimedia', label: 'Galeri Multimedia', icon: '🎬', target: 'multimedia', group: '' },
+      { id: 'artikel', label: 'Artikel & Info', icon: '📰', target: 'artikel', group: 'PENGETAHUAN' },
+      { id: 'tentang', label: 'Tentang Aplikasi', icon: 'ℹ️', target: 'tentang', group: 'PENGETAHUAN' }
+    ];
+
+    let menus = defaultMenus;
+    try {
+      const raw = getVal('nav_menus', '');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length) menus = parsed;
+      }
+    } catch (e) {}
+
+    adminContent.innerHTML = `
+      <div class="admin-card">
+        <h3 style="margin-top:0;color:var(--green-dark)">🎨 Pengaturan Brand, Sambutan Topbar, Footer &amp; Kartu Sidebar</h3>
+        <form id="brandSettingsForm" class="form-grid">
+          <div class="form-group">
+            <label>Nama Brand (Sidebar Publik &amp; Portal Admin)</label>
+            <input type="text" name="site_title" class="input-control" value="${escapeHtml(getVal('site_title', 'GREENPEDIA'))}" required>
+          </div>
+          <div class="form-group">
+            <label>Ikon Brand (Emoji)</label>
+            <input type="text" name="brand_icon" class="input-control" value="${escapeHtml(getVal('brand_icon', '🌱'))}" placeholder="🌱">
+          </div>
+          <div class="form-group">
+            <label>Judul Sambutan (Topbar)</label>
+            <input type="text" name="topbar_greeting" class="input-control" value="${escapeHtml(getVal('topbar_greeting', 'Selamat Datang di GREENPEDIA'))}" required>
+          </div>
+          <div class="form-group">
+            <label>Subjudul (Topbar)</label>
+            <input type="text" name="site_subtitle" class="input-control" value="${escapeHtml(getVal('site_subtitle', 'Ensiklopedia Digital Tanaman & Edukasi Botani'))}" required>
+          </div>
+          <div class="form-group full">
+            <label>Teks Footer Halaman Publik (kosongkan untuk otomatis memakai Brand + Subjudul)</label>
+            <input type="text" name="footer_text" class="input-control" value="${escapeHtml(getVal('footer_text', ''))}" placeholder="🌱 GREENPEDIA • Ensiklopedia Digital Tanaman & Jurnal Pertumbuhan">
+          </div>
+          <div class="form-group">
+            <label>Judul Kartu Bawah Sidebar</label>
+            <input type="text" name="sidebar_card_title" class="input-control" value="${escapeHtml(getVal('sidebar_card_title', 'Panel Admin & Jurnal'))}">
+          </div>
+          <div class="form-group">
+            <label>Teks Tombol Kartu Sidebar</label>
+            <input type="text" name="sidebar_card_btn" class="input-control" value="${escapeHtml(getVal('sidebar_card_btn', 'Buka Dashboard'))}">
+          </div>
+          <div class="form-group full">
+            <label>Deskripsi Kartu Bawah Sidebar</label>
+            <input type="text" name="sidebar_card_desc" class="input-control" value="${escapeHtml(getVal('sidebar_card_desc', 'Kelola data tanaman, multimedia, dan jurnal pertumbuhan harian.'))}">
+          </div>
+          <div class="form-group full" style="flex-direction:row;justify-content:flex-end">
+            <button type="submit" class="btn btn-berry">💾 Simpan Pengaturan Tampilan</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="admin-card">
+        <h3 style="margin-top:0;color:var(--green-dark)">ℹ️ Pengaturan Konten Menu Tentang Aplikasi</h3>
+        <form id="aboutSettingsForm" class="form-grid">
+          <div class="form-group">
+            <label>Judul Halaman Tentang</label>
+            <input type="text" name="about_title" class="input-control" value="${escapeHtml(getVal('about_title', 'Tentang ' + getVal('site_title', 'GREENPEDIA')))}" required>
+          </div>
+          <div class="form-group">
+            <label>Institusi / Profil Pengembang</label>
+            <input type="text" name="institution_name" class="input-control" value="${escapeHtml(getVal('institution_name', 'Program Pendidikan Koding & Kecerdasan Artifisial (KKA) Jenjang SMA'))}" required>
+          </div>
+          <div class="form-group full">
+            <label>Tujuan Pengembangan</label>
+            <textarea name="about_purpose" class="input-control" required>${escapeHtml(getVal('about_purpose', ''))}</textarea>
+          </div>
+          <div class="form-group full">
+            <label>Deskripsi Teknologi &amp; Arsitektur</label>
+            <textarea name="tech_stack_info" class="input-control">${escapeHtml(getVal('tech_stack_info', 'Frontend HTML5/CSS3/JS (GitHub Pages), Backend Google Apps Script, Database Google Sheets (12 Sheet), Media Google Drive & YouTube/Multi-Platform Embed.'))}</textarea>
+          </div>
+          <div class="form-group full" style="flex-direction:row;justify-content:flex-end">
+            <button type="submit" class="btn btn-berry">💾 Simpan Konten Tentang Aplikasi</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="admin-card">
+        <h3 style="margin-top:0;color:var(--green-dark)">🖼️ Pengaturan Hero Banner Beranda</h3>
+        <form id="heroSettingsForm" class="form-grid">
+          <div class="form-group full">
+            <label>Judul Utama Hero Banner</label>
+            <input type="text" name="hero_title" class="input-control" value="${escapeHtml(getVal('hero_title', 'Jelajahi Dunia Tanaman Secara Ilmiah & Interaktif'))}" required>
+          </div>
+          <div class="form-group full">
+            <label>Deskripsi Hero Banner</label>
+            <textarea name="hero_description" class="input-control" required>${escapeHtml(getVal('hero_description', getVal('about_purpose', 'Media pembelajaran botani, klasifikasi ilmiah, panduan budidaya bertahap, serta jurnal pertumbuhan tanaman.')))}</textarea>
+          </div>
+          <div class="form-group full">
+            <label>Gambar Latar Hero Banner (URL atau Upload Drive; kosongkan untuk otomatis mengikuti tanaman unggulan)</label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <input type="url" name="hero_image_url" id="heroBgUrlInput" class="input-control" style="flex:1" placeholder="https://..." value="${escapeHtml(getVal('hero_image_url', ''))}">
+              <label class="btn btn-outline" style="padding:8px 14px;min-height:42px;cursor:pointer">
+                📤 Upload ke Drive
+                <input type="file" accept="image/*" id="heroBgUploadInput" style="display:none">
+              </label>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Teks Tombol Utama</label>
+            <input type="text" name="hero_btn_primary_text" class="input-control" value="${escapeHtml(getVal('hero_btn_primary_text', '🍓 Jelajahi Ensiklopedia'))}">
+          </div>
+          <div class="form-group">
+            <label>Target Tombol Utama</label>
+            <select name="hero_btn_primary_target" class="input-control">
+              <option value="ensiklopedia" ${getVal('hero_btn_primary_target', 'ensiklopedia') === 'ensiklopedia' ? 'selected' : ''}>Ensiklopedia</option>
+              <option value="budidaya" ${getVal('hero_btn_primary_target', 'ensiklopedia') === 'budidaya' ? 'selected' : ''}>Panduan Budidaya</option>
+              <option value="multimedia" ${getVal('hero_btn_primary_target', 'ensiklopedia') === 'multimedia' ? 'selected' : ''}>Galeri Multimedia</option>
+              <option value="artikel" ${getVal('hero_btn_primary_target', 'ensiklopedia') === 'artikel' ? 'selected' : ''}>Artikel</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Teks Tombol Kedua</label>
+            <input type="text" name="hero_btn_secondary_text" class="input-control" value="${escapeHtml(getVal('hero_btn_secondary_text', '🌱 Panduan Budidaya'))}">
+          </div>
+          <div class="form-group">
+            <label>Target Tombol Kedua</label>
+            <select name="hero_btn_secondary_target" class="input-control">
+              <option value="budidaya" ${getVal('hero_btn_secondary_target', 'budidaya') === 'budidaya' ? 'selected' : ''}>Panduan Budidaya</option>
+              <option value="ensiklopedia" ${getVal('hero_btn_secondary_target', 'budidaya') === 'ensiklopedia' ? 'selected' : ''}>Ensiklopedia</option>
+              <option value="multimedia" ${getVal('hero_btn_secondary_target', 'budidaya') === 'multimedia' ? 'selected' : ''}>Galeri Multimedia</option>
+              <option value="artikel" ${getVal('hero_btn_secondary_target', 'budidaya') === 'artikel' ? 'selected' : ''}>Artikel</option>
+            </select>
+          </div>
+          <div class="form-group full" style="flex-direction:row;justify-content:flex-end">
+            <button type="submit" class="btn btn-berry">💾 Simpan Hero Banner</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="admin-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px">
+          <div>
+            <h3 style="margin:0;color:var(--green-dark)">🧭 Kelola Menu Navigasi Sidebar</h3>
+            <small style="color:var(--text-muted)">Tambah, edit nama/ikon, atau hapus menu yang tampil di sidebar halaman publik.</small>
+          </div>
+          <button type="button" id="addNavMenuBtn" class="btn btn-outline">+ Tambah Menu</button>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Ikon</th>
+                <th>Nama Menu</th>
+                <th>Target Halaman / URL</th>
+                <th>Grup (Opsional)</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="navMenuTableBody"></tbody>
+          </table>
+        </div>
+        <div style="display:flex;justify-content:flex-end;margin-top:14px">
+          <button type="button" id="saveNavMenusBtn" class="btn btn-berry">💾 Simpan Daftar Menu</button>
+        </div>
+      </div>
+
+      <div id="rawSettingsWrap"></div>
+    `;
+
+    function renderMenuRows() {
+      const tbody = document.getElementById('navMenuTableBody');
+      tbody.innerHTML = menus.map((m, idx) => `
+        <tr>
+          <td style="width:76px"><input type="text" class="input-control" data-midx="${idx}" data-mfield="icon" value="${escapeHtml(m.icon || '📄')}" style="width:64px;text-align:center"></td>
+          <td><input type="text" class="input-control" data-midx="${idx}" data-mfield="label" value="${escapeHtml(m.label)}" style="width:100%"></td>
+          <td>
+            <select class="input-control" data-midx="${idx}" data-mfield="target" style="width:100%">
+              <option value="beranda" ${m.target === 'beranda' ? 'selected' : ''}>beranda (Beranda)</option>
+              <option value="ensiklopedia" ${m.target === 'ensiklopedia' ? 'selected' : ''}>ensiklopedia (Ensiklopedia)</option>
+              <option value="budidaya" ${m.target === 'budidaya' ? 'selected' : ''}>budidaya (Panduan Budidaya)</option>
+              <option value="multimedia" ${m.target === 'multimedia' ? 'selected' : ''}>multimedia (Galeri Multimedia)</option>
+              <option value="artikel" ${m.target === 'artikel' ? 'selected' : ''}>artikel (Artikel &amp; Info)</option>
+              <option value="tentang" ${m.target === 'tentang' ? 'selected' : ''}>tentang (Tentang Aplikasi)</option>
+            </select>
+          </td>
+          <td><input type="text" class="input-control" data-midx="${idx}" data-mfield="group" value="${escapeHtml(m.group || '')}" placeholder="mis. PENGETAHUAN" style="width:100%"></td>
+          <td><button type="button" class="btn-sm del" data-mdel="${idx}">Hapus</button></td>
+        </tr>
+      `).join('');
+
+      tbody.querySelectorAll('[data-midx]').forEach((inp) => {
+        inp.addEventListener('input', () => {
+          menus[Number(inp.dataset.midx)][inp.dataset.mfield] = inp.value;
+        });
+      });
+      tbody.querySelectorAll('[data-mdel]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (menus.length <= 1) {
+            showToast('Minimal harus ada 1 menu navigasi.', 'error');
+            return;
+          }
+          menus.splice(Number(btn.dataset.mdel), 1);
+          renderMenuRows();
+        });
+      });
+    }
+
+    renderMenuRows();
+
+    document.getElementById('addNavMenuBtn').addEventListener('click', () => {
+      menus.push({ id: 'menu-' + Date.now(), label: 'Menu Baru', icon: '🌿', target: 'ensiklopedia', group: '' });
+      renderMenuRows();
+    });
+
+    document.getElementById('saveNavMenusBtn').addEventListener('click', async () => {
+      try {
+        await upsertSetting('nav_menus', JSON.stringify(menus), 'Konfigurasi JSON menu navigasi sidebar publik');
+        API.invalidatePublicCache();
+        showToast('Daftar menu navigasi berhasil disimpan ke Google Sheets.');
+        await loadAdminData();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    document.getElementById('brandSettingsForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      try {
+        await upsertSetting('site_title', fd.get('site_title'), 'Nama brand aplikasi');
+        await upsertSetting('brand_icon', fd.get('brand_icon'), 'Ikon emoji brand');
+        await upsertSetting('topbar_greeting', fd.get('topbar_greeting'), 'Judul sambutan topbar');
+        await upsertSetting('site_subtitle', fd.get('site_subtitle'), 'Subjudul topbar');
+        await upsertSetting('footer_text', fd.get('footer_text'), 'Teks footer halaman publik');
+        await upsertSetting('sidebar_card_title', fd.get('sidebar_card_title'), 'Judul kartu sidebar');
+        await upsertSetting('sidebar_card_btn', fd.get('sidebar_card_btn'), 'Tombol kartu sidebar');
+        await upsertSetting('sidebar_card_desc', fd.get('sidebar_card_desc'), 'Deskripsi kartu sidebar');
+        API.invalidatePublicCache();
+        showToast('Pengaturan tampilan berhasil disimpan ke Google Sheets.');
+        await loadAdminData();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    document.getElementById('aboutSettingsForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      try {
+        await upsertSetting('about_title', fd.get('about_title'), 'Judul halaman Tentang Aplikasi');
+        await upsertSetting('institution_name', fd.get('institution_name'), 'Institusi pengembang');
+        await upsertSetting('about_purpose', fd.get('about_purpose'), 'Tujuan pengembangan aplikasi');
+        await upsertSetting('tech_stack_info', fd.get('tech_stack_info'), 'Deskripsi teknologi dan arsitektur');
+        API.invalidatePublicCache();
+        showToast('Konten Tentang Aplikasi berhasil disimpan ke Google Sheets.');
+        await loadAdminData();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    const heroBgUpload = document.getElementById('heroBgUploadInput');
+    if (heroBgUpload) {
+      heroBgUpload.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        if (file.size > (window.GREENPEDIA_CONFIG.MAX_IMAGE_SIZE_BYTES || 3145728)) {
+          showToast('Ukuran gambar maksimal 3 MB.', 'error');
+          return;
+        }
+        showToast('Mengunggah gambar hero ke Google Drive...', 'info');
+        const reader = new FileReader();
+        reader.onload = async () => {
+          try {
+            const up = await API.postRequest({
+              action: 'uploadImage',
+              token: API.getToken(),
+              fileName: file.name,
+              mimeType: file.type,
+              base64Data: reader.result
+            });
+            document.getElementById('heroBgUrlInput').value = up.data.url;
+            showToast('Gambar hero berhasil diunggah ke Google Drive.');
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    document.getElementById('heroSettingsForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      try {
+        await upsertSetting('hero_title', fd.get('hero_title'), 'Judul hero banner beranda');
+        await upsertSetting('hero_description', fd.get('hero_description'), 'Deskripsi hero banner beranda');
+        await upsertSetting('hero_image_url', fd.get('hero_image_url'), 'Gambar latar hero banner');
+        await upsertSetting('hero_btn_primary_text', fd.get('hero_btn_primary_text'), 'Teks tombol utama hero');
+        await upsertSetting('hero_btn_primary_target', fd.get('hero_btn_primary_target'), 'Target tombol utama hero');
+        await upsertSetting('hero_btn_secondary_text', fd.get('hero_btn_secondary_text'), 'Teks tombol kedua hero');
+        await upsertSetting('hero_btn_secondary_target', fd.get('hero_btn_secondary_target'), 'Target tombol kedua hero');
+        API.invalidatePublicCache();
+        showToast('Pengaturan Hero Banner berhasil disimpan ke Google Sheets.');
+        await loadAdminData();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
   }
 
   function renderOverview() {
@@ -374,7 +757,7 @@
       { icon: '📋', label: 'Panduan Budidaya', count: (d.Cultivation_Guides || []).length, sec: 'Cultivation_Guides' },
       { icon: '📰', label: 'Artikel Edukasi', count: (d.Articles || []).length, sec: 'Articles' },
       { icon: '🖼️', label: 'Infografis', count: (d.Infographics || []).length, sec: 'Infographics' },
-      { icon: '🎬', label: 'Video YouTube', count: (d.Videos || []).length, sec: 'Videos' },
+      { icon: '🎬', label: 'Video Edukasi', count: (d.Videos || []).length, sec: 'Videos' },
       { icon: '📸', label: 'Galeri Foto', count: (d.Gallery || []).length, sec: 'Gallery' },
       { icon: '📚', label: 'Referensi Ilmiah', count: (d.References || []).length, sec: 'References' }
     ];

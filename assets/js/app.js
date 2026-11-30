@@ -3,7 +3,7 @@
  */
 (function () {
   const API = window.GreenpediaAPI;
-  const { escapeHtml, sanitizeUrl, formatMultilineHtml, youtubeEmbedUrl } = API;
+  const { escapeHtml, sanitizeUrl, formatMultilineHtml, resolveVideoEmbed } = API;
 
   let STATE = {
     data: null,
@@ -21,26 +21,109 @@
   };
 
   const appRoot = document.getElementById('appRoot');
-  const dataSourceBar = document.getElementById('dataSourceBar');
   const navLinks = document.getElementById('navLinks');
+  const appSidebar = document.getElementById('appSidebar');
+  const sidebarBackdrop = document.getElementById('sidebarBackdrop');
+  const sidebarCloseBtn = document.getElementById('sidebarCloseBtn');
   const mobileToggle = document.getElementById('mobileToggle');
+  const globalSearchInput = document.getElementById('globalSearchInput');
   const modal = document.getElementById('publicModal');
   const modalTitle = document.getElementById('publicModalTitle');
   const modalBody = document.getElementById('publicModalBody');
   const modalClose = document.getElementById('publicModalClose');
 
+  function setSidebarOpen(open) {
+    appSidebar.classList.toggle('open', open);
+    sidebarBackdrop.classList.toggle('open', open);
+    mobileToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  const DEFAULT_NAV_MENUS = [
+    { id: 'beranda', label: 'Beranda', icon: '🏠', target: 'beranda', group: '' },
+    { id: 'ensiklopedia', label: 'Ensiklopedia Tanaman', icon: '🪴', target: 'ensiklopedia', group: '' },
+    { id: 'budidaya', label: 'Panduan Budidaya', icon: '📋', target: 'budidaya', group: '' },
+    { id: 'multimedia', label: 'Galeri Multimedia', icon: '🎬', target: 'multimedia', group: '' },
+    { id: 'artikel', label: 'Artikel & Info', icon: '📰', target: 'artikel', group: 'PENGETAHUAN' },
+    { id: 'tentang', label: 'Tentang Aplikasi', icon: 'ℹ️', target: 'tentang', group: 'PENGETAHUAN' }
+  ];
+
+  function applyDynamicChrome() {
+    const s = (STATE.data && STATE.data.settings) || {};
+    const siteTitle = s.site_title || 'GREENPEDIA';
+    const brandIcon = s.brand_icon || '🌱';
+    const greeting = s.topbar_greeting || ('Selamat Datang di ' + siteTitle);
+    const subtitle = s.site_subtitle || 'Ensiklopedia Digital Tanaman & Edukasi Botani';
+
+    const brandLogoEl = document.querySelector('.app-sidebar .brand .brand-logo');
+    const brandSpan = document.querySelector('.app-sidebar .brand span:last-child');
+    if (brandLogoEl) brandLogoEl.textContent = brandIcon;
+    if (brandSpan) brandSpan.textContent = siteTitle;
+    document.title = siteTitle + ' – Ensiklopedia Digital Tanaman';
+
+    const topTitleEl = document.getElementById('topbarTitle');
+    const topSubEl = document.getElementById('topbarSub');
+    if (topTitleEl) topTitleEl.textContent = greeting;
+    if (topSubEl) topSubEl.textContent = subtitle;
+
+    const footerLeftEl = document.querySelector('.site-footer > div:first-child');
+    if (footerLeftEl) {
+      if (s.footer_text) {
+        footerLeftEl.innerHTML = escapeHtml(s.footer_text);
+      } else {
+        footerLeftEl.innerHTML = `<strong>${escapeHtml(brandIcon)} ${escapeHtml(siteTitle)}</strong> • ${escapeHtml(subtitle)}`;
+      }
+    }
+
+    const helpTitle = document.querySelector('.sidebar-help-card h4');
+    const helpDesc = document.querySelector('.sidebar-help-card p');
+    const helpBtn = document.querySelector('.sidebar-help-card .help-cta-btn');
+    if (helpTitle && s.sidebar_card_title) helpTitle.textContent = s.sidebar_card_title;
+    if (helpDesc && s.sidebar_card_desc) helpDesc.textContent = s.sidebar_card_desc;
+    if (helpBtn && s.sidebar_card_btn) helpBtn.textContent = s.sidebar_card_btn;
+
+    let menus = DEFAULT_NAV_MENUS;
+    if (s.nav_menus) {
+      try {
+        const parsed = JSON.parse(s.nav_menus);
+        if (Array.isArray(parsed) && parsed.length > 0) menus = parsed;
+      } catch (e) {}
+    }
+
+    let lastGroup = '';
+    navLinks.innerHTML = menus.map((m) => {
+      let divHtml = '';
+      const grp = String(m.group || '').trim();
+      if (grp && grp !== lastGroup) {
+        divHtml = `<div class="sidebar-divider">${escapeHtml(grp)}</div>`;
+        lastGroup = grp;
+      }
+      const target = m.target || 'beranda';
+      const href = /^https?:\/\//i.test(target) ? sanitizeUrl(target) : '#' + escapeHtml(target);
+      const extAttr = /^https?:\/\//i.test(target) ? 'target="_blank" rel="noopener noreferrer"' : '';
+      return `${divHtml}<a href="${href}" ${extAttr} class="nav-link" data-nav="${escapeHtml(target)}"><span>${escapeHtml(m.icon || '📄')}</span> ${escapeHtml(m.label)}</a>`;
+    }).join('');
+    updateActiveNav();
+  }
+
   function initEvents() {
-    mobileToggle.addEventListener('click', () => {
-      const open = navLinks.classList.toggle('open');
-      mobileToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-    });
+    mobileToggle.addEventListener('click', () => setSidebarOpen(true));
+    sidebarCloseBtn.addEventListener('click', () => setSidebarOpen(false));
+    sidebarBackdrop.addEventListener('click', () => setSidebarOpen(false));
 
     navLinks.addEventListener('click', (e) => {
-      if (e.target.matches('a.nav-link')) {
-        navLinks.classList.remove('open');
-        mobileToggle.setAttribute('aria-expanded', 'false');
+      if (e.target.closest('a.nav-link')) {
+        setSidebarOpen(false);
       }
     });
+
+    if (globalSearchInput) {
+      globalSearchInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          STATE.plantSearch = globalSearchInput.value.trim();
+          window.location.hash = '#ensiklopedia';
+        }
+      });
+    }
 
     modalClose.addEventListener('click', closeModal);
     modal.addEventListener('click', (e) => {
@@ -94,138 +177,200 @@
     return (STATE.data.plants || []).find((p) => p.id === key || p.slug === key) || null;
   }
 
-  function renderSourceBanner() {
-    if (STATE.source === 'gas-live' || STATE.source === 'cache') {
-      dataSourceBar.hidden = false;
-      dataSourceBar.className = 'data-source-bar';
-      dataSourceBar.innerHTML = '🟢 Terhubung langsung ke Database Google Sheets GREENPEDIA.';
-    } else {
-      dataSourceBar.hidden = false;
-      dataSourceBar.className = 'data-source-bar warning';
-      dataSourceBar.innerHTML = 'ℹ️ Mode Pratinjau Konten Awal (Stroberi). Hubungkan URL Google Apps Script di <a href="admin.html"><strong>Dashboard Admin &rarr; Pengaturan API</strong></a> untuk sinkronisasi Google Sheets.';
-    }
+  function resolveCategoryIcon(icon) {
+    const val = String(icon || '').trim();
+    const map = {
+      strawberry: '🍓',
+      leaf: '🥬',
+      sparkles: '🌿',
+      fruit: '🍎',
+      flower: '🌸',
+      tree: '🌳',
+      herb: '🪴',
+      seed: '🌱'
+    };
+    if (!val) return '🌿';
+    if (map[val.toLowerCase()]) return map[val.toLowerCase()];
+    // Jika masih teks panjang ASCII, pakai emoji default agar tidak meluap
+    if (/^[a-zA-Z0-9_-]{3,}$/.test(val)) return '🌿';
+    return val;
+  }
+
+  function updateTopbarHeader(title, sub) {
+    const s = (STATE.data && STATE.data.settings) || {};
+    const siteTitle = s.site_title || 'GREENPEDIA';
+    const topTitleEl = document.getElementById('topbarTitle');
+    const topSubEl = document.getElementById('topbarSub');
+    if (topTitleEl) topTitleEl.textContent = title || s.topbar_greeting || ('Selamat Datang di ' + siteTitle);
+    if (topSubEl) topSubEl.textContent = sub || s.site_subtitle || 'Ensiklopedia Digital Tanaman & Edukasi Botani';
   }
 
   function render() {
     if (!STATE.data) return;
+    const s = STATE.data.settings || {};
+    const siteTitle = s.site_title || 'GREENPEDIA';
+
     switch (STATE.currentView) {
-      case 'beranda': renderBeranda(); break;
-      case 'ensiklopedia': renderEnsiklopedia(); break;
-      case 'detail-tanaman': renderPlantDetail(STATE.selectedPlantId); break;
-      case 'budidaya': renderBudidaya(); break;
-      case 'multimedia': renderMultimedia(); break;
-      case 'artikel': renderArtikel(); break;
-      case 'tentang': renderTentang(); break;
-      default: renderBeranda();
+      case 'beranda':
+        updateTopbarHeader(
+          s.topbar_greeting || ('Selamat Datang di ' + siteTitle),
+          s.site_subtitle || 'Ensiklopedia Digital Tanaman & Edukasi Botani'
+        );
+        renderBeranda();
+        break;
+      case 'ensiklopedia':
+        updateTopbarHeader('Ensiklopedia Tanaman', 'Informasi ilmiah, taksonomi, morfologi, dan manfaat berbagai jenis tanaman');
+        renderEnsiklopedia();
+        break;
+      case 'detail-tanaman':
+        updateTopbarHeader('Detail Tanaman', 'Profil botani, klasifikasi ilmiah, morfologi, dan referensi');
+        renderPlantDetail(STATE.selectedPlantId);
+        break;
+      case 'budidaya':
+        updateTopbarHeader('Panduan Budidaya Bertahap', 'Langkah praktis mulai dari persiapan alat, media tanam, perawatan, hingga pascapanen');
+        renderBudidaya();
+        break;
+      case 'multimedia':
+        updateTopbarHeader('Galeri Multimedia Pembelajaran', 'Infografis ilmiah, video grafis multi-platform, dan dokumentasi foto tanaman');
+        renderMultimedia();
+        break;
+      case 'artikel':
+        updateTopbarHeader('Artikel & Pengetahuan', 'Artikel edukasi, tips budidaya, fakta ilmiah, dan inovasi pertanian berbasis KKA');
+        renderArtikel();
+        break;
+      case 'tentang':
+        updateTopbarHeader(s.about_title || ('Tentang ' + siteTitle), s.site_subtitle || 'Ensiklopedia Digital Tanaman & Jurnal Pertumbuhan');
+        renderTentang();
+        break;
+      default:
+        updateTopbarHeader();
+        renderBeranda();
     }
   }
 
-  // 1. BERANDA
+  // 1. BERANDA (Tata Letak Plantify-Inspired)
   function renderBeranda() {
     const d = STATE.data;
+    const s = d.settings || {};
     const plants = d.plants || [];
     const featured = plants.filter((p) => String(p.is_featured).toLowerCase() === 'true');
     const heroPlant = featured[0] || plants[0];
-    const heroImg = heroPlant ? sanitizeUrl(heroPlant.image_url) : '';
+    const heroImg = sanitizeUrl(s.hero_image_url) || (heroPlant ? sanitizeUrl(heroPlant.image_url) : '') || 'https://images.unsplash.com/photo-1518635017498-87f514b751ba?auto=format&fit=crop&w=1000&q=80';
+    const heroTitle = s.hero_title || 'Jelajahi Dunia Tanaman Secara Ilmiah & Interaktif';
+    const heroDesc = s.hero_description || s.about_purpose || 'Media pembelajaran botani, klasifikasi ilmiah, panduan budidaya bertahap, serta jurnal pertumbuhan tanaman.';
+    const heroBtn1Text = s.hero_btn_primary_text || '🍓 Jelajahi Ensiklopedia';
+    const heroBtn1Target = s.hero_btn_primary_target || 'ensiklopedia';
+    const heroBtn2Text = s.hero_btn_secondary_text || '🌱 Panduan Budidaya';
+    const heroBtn2Target = s.hero_btn_secondary_target || 'budidaya';
     const categories = d.categories || [];
     const articles = d.articles || [];
     const totalMedia = (d.infographics || []).length + (d.videos || []).length + (d.gallery || []).length;
 
     appRoot.innerHTML = `
-      <section class="hero">
-        <div class="hero-card">
-          <div>
-            <span class="hero-badge">🌿 Platform Literasi Botani &amp; KKA SMA</span>
-            <h1>Jelajahi Dunia Tanaman Secara Ilmiah &amp; Interaktif</h1>
-            <p>${escapeHtml((d.settings && d.settings.about_purpose) || 'GREENPEDIA menyajikan ensiklopedia tanaman, klasifikasi biologi, panduan budidaya bertahap, galeri multimedia, serta jurnal pertumbuhan tanaman berbasis data aktual.')}</p>
-            <div class="hero-cta-group">
-              <a href="#ensiklopedia" class="btn btn-berry">🍓 Jelajahi Ensiklopedia</a>
-              <a href="#budidaya" class="btn btn-white">🌱 Panduan Budidaya</a>
-            </div>
-          </div>
-          <div class="hero-visual">
-            ${heroImg ? `<img src="${heroImg}" alt="${escapeHtml(heroPlant.local_name)}">` : '<div style="display:grid;place-items:center;height:100%;font-size:3rem">🍓</div>'}
+      <div class="plantify-row">
+        <div class="plantify-banner" style="background-image:linear-gradient(120deg, rgba(16,44,29,0.86), rgba(27,67,50,0.68)), url('${heroImg}')">
+          <h1>${escapeHtml(heroTitle)}</h1>
+          <p>${escapeHtml(heroDesc)}</p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <a href="#${escapeHtml(heroBtn1Target)}" class="btn btn-white">${escapeHtml(heroBtn1Text)}</a>
+            <a href="#${escapeHtml(heroBtn2Target)}" class="btn btn-ghost-white">${escapeHtml(heroBtn2Text)}</a>
           </div>
         </div>
 
-        <div class="stats-grid">
-          <div class="stat-card">
-            <div class="stat-icon">🪴</div>
-            <div>
-              <div class="stat-value">${plants.length}</div>
-              <div class="stat-label">Tanaman Terdaftar</div>
+        <div class="plantify-stats-card">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <strong style="font-size:1.05rem">Statistik Koleksi</strong>
+            <span style="font-size:0.78rem;font-weight:700;opacity:0.8">GREENPEDIA</span>
+          </div>
+          <div class="lime-stats-nums">
+            <div class="lime-stat-item">
+              <div class="lime-stat-icon">🪴</div>
+              <div><strong>${plants.length}</strong><span>Tanaman</span></div>
+            </div>
+            <div class="lime-stat-item">
+              <div class="lime-stat-icon">📋</div>
+              <div><strong>${(d.guides || []).length}</strong><span>Tahap Budidaya</span></div>
+            </div>
+            <div class="lime-stat-item">
+              <div class="lime-stat-icon">🎬</div>
+              <div><strong>${totalMedia}</strong><span>Multimedia</span></div>
+            </div>
+            <div class="lime-stat-item">
+              <div class="lime-stat-icon">📰</div>
+              <div><strong>${articles.length}</strong><span>Artikel</span></div>
             </div>
           </div>
-          <div class="stat-card">
-            <div class="stat-icon">📋</div>
-            <div>
-              <div class="stat-value">${(d.guides || []).length}</div>
-              <div class="stat-label">Tahap Budidaya</div>
-            </div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-icon">🎬</div>
-            <div>
-              <div class="stat-value">${totalMedia}</div>
-              <div class="stat-label">Materi Multimedia</div>
-            </div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-icon">📰</div>
-            <div>
-              <div class="stat-value">${articles.length}</div>
-              <div class="stat-label">Artikel Edukasi</div>
-            </div>
-          </div>
+          <a href="#ensiklopedia" style="font-weight:700;font-size:0.86rem;color:var(--green-dark);position:relative;z-index:2">Lihat Ensiklopedia &rarr;</a>
+          <div class="lime-deco-emoji" aria-hidden="true">🪴</div>
         </div>
-      </section>
+      </div>
 
-      <section class="section">
-        <div class="section-header">
-          <div>
+      <div class="plantify-row">
+        <div>
+          <div class="section-header">
             <h2 class="section-title">Tanaman Unggulan</h2>
-            <p class="section-subtitle">Pelajari klasifikasi, morfologi, syarat tumbuh, hingga teknologi budidayanya</p>
+            <a href="#ensiklopedia" class="view-all-link">Lihat Semua &gt;</a>
           </div>
-          <a href="#ensiklopedia" class="btn btn-outline">Lihat Semua Tanaman &rarr;</a>
-        </div>
-        <div class="grid-3">
-          ${(featured.length ? featured : plants.slice(0, 3)).map(renderPlantCard).join('')}
-        </div>
-      </section>
+          <div class="grid-3" style="margin-bottom:24px">
+            ${(featured.length ? featured : plants.slice(0, 3)).map((p) => {
+              const imgUrl = sanitizeUrl(p.image_url);
+              return `
+                <a href="#tanaman/${escapeHtml(p.slug || p.id)}" class="card" style="text-decoration:none">
+                  <div class="card-media">
+                    ${imgUrl ? `<img src="${imgUrl}" alt="${escapeHtml(p.local_name)}" loading="lazy">` : ''}
+                  </div>
+                  <div class="card-body" style="padding:14px">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                      <div>
+                        <strong style="color:var(--green-dark);font-size:0.98rem">${escapeHtml(p.local_name)}</strong>
+                        <div class="scientific-italic" style="margin:0;font-size:0.8rem">${escapeHtml(p.scientific_name)}</div>
+                      </div>
+                      <span style="color:var(--green-primary);font-weight:800">&rarr;</span>
+                    </div>
+                  </div>
+                </a>
+              `;
+            }).join('')}
+          </div>
 
-      <section class="section">
-        <div class="section-header">
-          <div>
+          <div class="section-header">
             <h2 class="section-title">Kategori Tanaman</h2>
-            <p class="section-subtitle">Telusuri koleksi ensiklopedia berdasarkan kelompok tanaman</p>
+            <a href="#ensiklopedia" class="view-all-link">Jelajahi &gt;</a>
           </div>
-        </div>
-        <div class="grid-3">
-          ${categories.map((cat) => `
-            <div class="card" style="cursor:pointer" data-cat-jump="${escapeHtml(cat.id)}">
-              <div class="card-body">
-                <span class="badge">${escapeHtml(cat.icon || '🌿')} Kategori</span>
-                <h3 class="card-title">${escapeHtml(cat.name)}</h3>
-                <p class="card-text">${escapeHtml(cat.description)}</p>
-                <span style="font-weight:700;color:var(--green-primary);font-size:0.9rem">Buka Kategori &rarr;</span>
+          <div class="grid-3">
+            ${categories.map((cat) => `
+              <div class="category-mini-card" data-cat-jump="${escapeHtml(cat.id)}">
+                <div class="category-mini-icon">${escapeHtml(resolveCategoryIcon(cat.icon))}</div>
+                <div style="min-width:0">
+                  <strong style="display:block;font-size:0.92rem;color:var(--green-dark)">${escapeHtml(cat.name)}</strong>
+                  <small style="color:var(--text-muted)">Lihat koleksi &rarr;</small>
+                </div>
               </div>
-            </div>
-          `).join('')}
-        </div>
-      </section>
-
-      <section class="section">
-        <div class="section-header">
-          <div>
-            <h2 class="section-title">Artikel &amp; Informasi Terbaru</h2>
-            <p class="section-subtitle">Wawasan ilmiah, tips perawatan, dan inovasi pertanian modern</p>
+            `).join('')}
           </div>
-          <a href="#artikel" class="btn btn-outline">Semua Artikel &rarr;</a>
         </div>
-        <div class="grid-2">
-          ${articles.slice(0, 2).map(renderArticleCard).join('')}
+
+        <div>
+          <div class="section-header">
+            <h2 class="section-title">Artikel Terbaru</h2>
+            <a href="#artikel" class="view-all-link">Lihat Semua &gt;</a>
+          </div>
+          <div class="activity-list">
+            ${articles.map((art) => {
+              const thumb = sanitizeUrl(art.cover_image);
+              return `
+                <div class="activity-item" data-read-article="${escapeHtml(art.id)}">
+                  ${thumb ? `<img src="${thumb}" alt="${escapeHtml(art.title)}" class="activity-thumb">` : '<div class="activity-thumb" style="display:grid;place-items:center">📰</div>'}
+                  <div style="min-width:0;flex:1">
+                    <strong style="display:block;font-size:0.88rem;color:var(--green-dark);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(art.title)}</strong>
+                    <small style="color:var(--text-muted)">${escapeHtml(art.category_tag || 'Artikel')} • ${escapeHtml(art.published_date || '')}</small>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
         </div>
-      </section>
+      </div>
     `;
 
     appRoot.querySelectorAll('[data-cat-jump]').forEach((el) => {
@@ -273,13 +418,6 @@
 
     appRoot.innerHTML = `
       <section class="section">
-        <div class="section-header">
-          <div>
-            <h1 class="section-title">Ensiklopedia Tanaman</h1>
-            <p class="section-subtitle">Informasi ilmiah, taksonomi, morfologi, dan manfaat berbagai jenis tanaman</p>
-          </div>
-        </div>
-
         <div class="filter-bar">
           <input type="search" id="plantSearchInput" class="input-control search-input" placeholder="Cari nama lokal atau nama ilmiah tanaman..." value="${escapeHtml(STATE.plantSearch)}">
           <select id="plantCategorySelect" class="input-control" aria-label="Filter kategori">
@@ -434,13 +572,6 @@
 
     appRoot.innerHTML = `
       <section class="section">
-        <div class="section-header">
-          <div>
-            <h1 class="section-title">Panduan Budidaya Bertahap</h1>
-            <p class="section-subtitle">Langkah praktis mulai dari persiapan alat, media tanam, perawatan, hingga pascapanen</p>
-          </div>
-        </div>
-
         <div class="filter-bar">
           <select id="guidePlantSelect" class="input-control">
             ${plants.map((p) => `<option value="${escapeHtml(p.id)}" ${STATE.guidePlantId === p.id ? 'selected' : ''}>${escapeHtml(p.local_name)} (${escapeHtml(p.scientific_name)})</option>`).join('')}
@@ -492,7 +623,7 @@
         ${infographics.map((inf) => `
           <article class="card">
             <div class="card-media" style="aspect-ratio:4/3;background:#fff;padding:12px">
-              <img src="${sanitizeUrl(inf.image_url)}" alt="${escapeHtml(inf.title)}" style="object-fit:contain">
+              <img src="${sanitizeUrl(inf.image_url)}" alt="${escapeHtml(inf.title)}" style="object-fit:contain" onerror="this.onerror=null;this.src='assets/img/infografis-stroberi.svg';">
             </div>
             <div class="card-body">
               <span class="badge">${escapeHtml(inf.topic || 'Infografis')}</span>
@@ -506,17 +637,33 @@
     } else if (STATE.mediaTab === 'video') {
       contentHtml = videos.length ? `<div class="grid-2">
         ${videos.map((v) => {
-          const embed = youtubeEmbedUrl(v.youtube_url);
+          const media = resolveVideoEmbed(v.youtube_url);
+          let playerHtml = '';
+          if (media.type === 'iframe') {
+            const extraStyle = media.aspect === '9/16' ? 'padding-bottom:135%;max-width:360px;margin:0 auto;' :
+              media.aspect === '4/5' ? 'padding-bottom:110%;max-width:420px;margin:0 auto;' : '';
+            playerHtml = `<div class="video-frame" style="${extraStyle}"><iframe src="${media.embedUrl}" title="${escapeHtml(v.title)}" allowfullscreen loading="lazy" allow="autoplay; encrypted-media"></iframe></div>`;
+          } else if (media.type === 'video') {
+            playerHtml = `<video controls style="width:100%;border-radius:10px;background:#000"><source src="${media.embedUrl}"></video>`;
+          } else {
+            playerHtml = `<div class="info-panel" style="margin-bottom:0;text-align:center">
+              <p style="margin:0 0 10px">Video tersedia di platform eksternal (${escapeHtml(media.platform)}).</p>
+              <a href="${media.originalUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-berry">▶ Tonton Video</a>
+            </div>`;
+          }
           return `
             <article class="card">
               <div style="padding:14px 14px 0">
-                ${embed ? `<div class="video-frame"><iframe src="${embed}" title="${escapeHtml(v.title)}" allowfullscreen loading="lazy"></iframe></div>`
-                  : `<div class="info-panel">Tautan video: <a href="${sanitizeUrl(v.youtube_url)}" target="_blank" rel="noopener noreferrer">Buka Video</a></div>`}
+                ${playerHtml}
               </div>
               <div class="card-body">
-                <span class="badge badge-berry">${escapeHtml(v.category_tag || 'Video Grafis')} • ${escapeHtml(v.duration || '')}</span>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+                  <span class="badge badge-berry">${escapeHtml(media.platform)}</span>
+                  <span class="badge">${escapeHtml(v.category_tag || 'Video Edukasi')}${v.duration ? ' • ' + escapeHtml(v.duration) : ''}</span>
+                </div>
                 <h3 class="card-title">${escapeHtml(v.title)}</h3>
                 <p class="card-text">${escapeHtml(v.description)}</p>
+                ${media.originalUrl ? `<a href="${media.originalUrl}" target="_blank" rel="noopener noreferrer" style="font-size:0.85rem;font-weight:700">Buka di ${escapeHtml(media.platform)} &nearr;</a>` : ''}
               </div>
             </article>
           `;
@@ -539,13 +686,6 @@
 
     appRoot.innerHTML = `
       <section class="section">
-        <div class="section-header">
-          <div>
-            <h1 class="section-title">Galeri Multimedia Pembelajaran</h1>
-            <p class="section-subtitle">Infografis ilmiah, video grafis tutorial, dan dokumentasi foto tanaman</p>
-          </div>
-        </div>
-
         <div class="tabs">
           <button class="tab-btn ${STATE.mediaTab === 'infografis' ? 'active' : ''}" data-mtab="infografis">📊 Infografis (${infographics.length})</button>
           <button class="tab-btn ${STATE.mediaTab === 'video' ? 'active' : ''}" data-mtab="video">🎬 Video Grafis (${videos.length})</button>
@@ -607,13 +747,6 @@
 
     appRoot.innerHTML = `
       <section class="section">
-        <div class="section-header">
-          <div>
-            <h1 class="section-title">Artikel &amp; Pengetahuan</h1>
-            <p class="section-subtitle">Artikel edukasi, tips budidaya, fakta ilmiah, dan inovasi pertanian berbasis KKA</p>
-          </div>
-        </div>
-
         <div class="filter-bar">
           <input type="search" id="artSearchInput" class="input-control search-input" placeholder="Cari judul atau topik artikel..." value="${escapeHtml(STATE.articleSearch)}">
           <select id="artTagSelect" class="input-control">
@@ -664,25 +797,20 @@
   // 6. TENTANG APLIKASI
   function renderTentang() {
     const s = STATE.data.settings || {};
+    const siteTitle = s.site_title || 'GREENPEDIA';
+    const aboutTitle = s.about_title || ('Tentang ' + siteTitle);
     const refs = STATE.data.references || [];
     appRoot.innerHTML = `
       <section class="section">
-        <div class="section-header">
-          <div>
-            <h1 class="section-title">Tentang GREENPEDIA</h1>
-            <p class="section-subtitle">${escapeHtml(s.site_subtitle || 'Ensiklopedia Digital Tanaman & Jurnal Pertumbuhan')}</p>
-          </div>
-        </div>
-
         <div class="grid-2">
           <div class="info-panel">
             <h3>🎯 Tujuan Pengembangan</h3>
-            <p>${formatMultilineHtml(s.about_purpose || 'GREENPEDIA dikembangkan untuk mendukung pembelajaran biologi dan Koding & Kecerdasan Artifisial (KKA) jenjang SMA melalui platform ensiklopedia tanaman dinamis serta pencatatan jurnal pertumbuhan berbasis data nyata.')}</p>
+            <p>${formatMultilineHtml(s.about_purpose || siteTitle + ' dikembangkan untuk mendukung pembelajaran biologi dan Koding & Kecerdasan Artifisial (KKA) jenjang SMA melalui platform ensiklopedia tanaman dinamis serta pencatatan jurnal pertumbuhan berbasis data nyata.')}</p>
           </div>
           <div class="info-panel">
             <h3>🏫 Profil Pengembang &amp; Arsitektur</h3>
             <p><strong>Institusi:</strong> ${escapeHtml(s.institution_name || 'Program KKA SMA Kemendikdasmen RI')}</p>
-            <p><strong>Teknologi:</strong> Frontend HTML5/CSS3/JS (GitHub Pages), Backend Google Apps Script, Database Google Sheets (12 Sheet), Media Google Drive &amp; YouTube Embed.</p>
+            <p><strong>Teknologi:</strong> ${formatMultilineHtml(s.tech_stack_info || 'Frontend HTML5/CSS3/JS (GitHub Pages), Backend Google Apps Script, Database Google Sheets (12 Sheet), Media Google Drive & YouTube/Multi-Platform Embed.')}</p>
           </div>
         </div>
 
@@ -707,7 +835,7 @@
       const res = await API.getPublicBootstrap(false);
       STATE.data = res.data;
       STATE.source = res.source;
-      renderSourceBanner();
+      applyDynamicChrome();
       handleHashChange();
     } catch (err) {
       appRoot.innerHTML = `

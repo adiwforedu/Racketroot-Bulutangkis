@@ -130,8 +130,8 @@ window.GREENPEDIA_SEED = {
       title: 'Anatomi & Morfologi Tanaman Stroberi',
       topic: 'Morfologi Tumbuhan',
       description: 'Diagram bagian-bagian utama tanaman stroberi mulai dari akar serabut, crown, stolon, daun trifoliate, bunga sempurna, hingga buah semu (achene).',
-      image_url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Strawberry_plant_anatomy_diagram.svg/800px-Strawberry_plant_anatomy_diagram.svg.png',
-      source_credit: 'Wikimedia Commons (CC BY-SA)',
+      image_url: 'assets/img/infografis-stroberi.svg',
+      source_credit: 'Ilustrasi Edukasi GREENPEDIA',
       status: 'Published'
     }
   ],

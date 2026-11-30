@@ -868,17 +868,17 @@ function seedStrawberryData() {
   ss.getSheetByName('Categories').appendRow([
     catId, 'Buah-buahan', 'buah-buahan',
     'Tanaman hortikultura penghasil buah segar kaya vitamin dan antioksidan.',
-    'strawberry', '#e63946', 'Published', now, now
+    '🍓', '#e63946', 'Published', now, now
   ]);
   ss.getSheetByName('Categories').appendRow([
     'CAT-SAYUR01', 'Sayuran Daun & Buah', 'sayuran',
     'Tanaman pangan penghasil daun, batang, atau buah untuk konsumsi sehari-hari.',
-    'leaf', '#2d6a4f', 'Published', now, now
+    '🥬', '#2d6a4f', 'Published', now, now
   ]);
   ss.getSheetByName('Categories').appendRow([
     'CAT-OBAT01', 'Tanaman Obat (TOGA)', 'tanaman-obat',
     'Tanaman berkhasiat obat tradisional dan fitofarmaka.',
-    'sparkles', '#40916c', 'Published', now, now
+    '🌿', '#40916c', 'Published', now, now
   ]);
 
   ss.getSheetByName('Plants').appendRow([
@@ -974,8 +974,8 @@ function seedStrawberryData() {
     'Anatomi & Morfologi Tanaman Stroberi',
     'Morfologi Tumbuhan',
     'Diagram bagian-bagian utama tanaman stroberi mulai dari akar serabut, crown, stolon, daun trifoliate, bunga sempurna, hingga buah semu (achene).',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Strawberry_plant_anatomy_diagram.svg/800px-Strawberry_plant_anatomy_diagram.svg.png',
-    'Wikimedia Commons (CC BY-SA)',
+    'assets/img/infografis-stroberi.svg',
+    'Ilustrasi Edukasi GREENPEDIA',
     'Published', now, now
   ]);
 

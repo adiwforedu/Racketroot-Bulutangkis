@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 560" width="840" height="560" font-family="Plus Jakarta Sans, Segoe UI, Arial, sans-serif">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f5fbf6"/>
+      <stop offset="100%" stop-color="#e8f5eb"/>
+    </linearGradient>
+    <linearGradient id="berryGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ff4d5a"/>
+      <stop offset="100%" stop-color="#c9182b"/>
+    </linearGradient>
+  </defs>
+  <rect width="840" height="560" rx="20" fill="url(#bgGrad)"/>
+  <rect x="20" y="20" width="800" height="520" rx="16" fill="#ffffff" stroke="#d8eadc" stroke-width="2"/>
+
+  <!-- Judul -->
+  <text x="420" y="58" text-anchor="middle" font-size="22" font-weight="800" fill="#1b4332">ANATOMI &amp; MORFOLOGI TANAMAN STROBERI</text>
+  <text x="420" y="80" text-anchor="middle" font-size="13" font-style="italic" fill="#52665c">Fragaria × ananassa (Famili Rosaceae)</text>
+
+  <!-- Garis Permukaan Tanah -->
+  <path d="M 110 385 Q 420 375 730 385 L 730 495 Q 420 505 110 495 Z" fill="#efe4d4" opacity="0.7"/>
+  <path d="M 110 385 Q 420 375 730 385" fill="none" stroke="#8d6e63" stroke-width="3" stroke-dasharray="6,4"/>
+  <text x="135" y="408" font-size="11" font-weight="700" fill="#6d4c41">Permukaan Media Tanam</text>
+
+  <!-- Akar Serabut -->
+  <g stroke="#795548" stroke-width="2.5" fill="none" stroke-linecap="round">
+    <path d="M 410 382 C 395 415, 365 445, 340 475"/>
+    <path d="M 415 382 C 405 425, 390 455, 385 488"/>
+    <path d="M 420 382 C 425 430, 422 465, 430 492"/>
+    <path d="M 425 382 C 445 420, 470 450, 495 478"/>
+    <path d="M 402 415 C 380 430, 360 440, 345 445"/>
+    <path d="M 438 415 C 460 432, 480 442, 502 448"/>
+  </g>
+
+  <!-- Crown (Pangkal Batang Roset) -->
+  <ellipse cx="420" cy="368" rx="26" ry="18" fill="#52796f"/>
+  <ellipse cx="420" cy="362" rx="20" ry="14" fill="#2d6a4f"/>
+
+  <!-- Stolon (Geragih) ke Kanan -->
+  <path d="M 442 365 C 510 350, 560 390, 620 372" fill="none" stroke="#40916c" stroke-width="4"/>
+  <!-- Anakan Stolon -->
+  <ellipse cx="622" cy="374" rx="11" ry="8" fill="#2d6a4f"/>
+  <path d="M 622 368 C 605 340, 595 328, 608 320 C 618 328, 622 350, 622 368 Z" fill="#52b788"/>
+  <path d="M 622 368 C 638 338, 650 330, 655 342 C 648 352, 635 360, 622 368 Z" fill="#40916c"/>
+  <path d="M 622 382 C 618 400, 610 412, 605 422" stroke="#795548" stroke-width="2" fill="none"/>
+  <path d="M 624 382 C 630 402, 636 415, 640 424" stroke="#795548" stroke-width="2" fill="none"/>
+
+  <!-- Tangkai & Daun Trifoliate (Kiri) -->
+  <path d="M 408 355 C 360 280, 300 220, 265 185" fill="none" stroke="#40916c" stroke-width="4.5"/>
+  <g transform="translate(260,180)">
+    <!-- Anak daun tengah -->
+    <path d="M 0 0 C -22 -38, -12 -74, 0 -84 C 12 -74, 22 -38, 0 0 Z" fill="#2d6a4f"/>
+    <!-- Anak daun kiri -->
+    <path d="M -4 -4 C -42 -12, -62 -42, -56 -56 C -38 -56, -12 -32, -4 -4 Z" fill="#40916c"/>
+    <!-- Anak daun kanan -->
+    <path d="M 4 -4 C 42 -12, 62 -42, 56 -56 C 38 -56, 12 -32, 4 -4 Z" fill="#40916c"/>
+  </g>
+
+  <!-- Tangkai & Daun Tengah -->
+  <path d="M 420 350 C 415 265, 420 205, 420 165" fill="none" stroke="#40916c" stroke-width="4.5"/>
+  <g transform="translate(420,160)">
+    <path d="M 0 0 C -20 -36, -10 -70, 0 -78 C 10 -70, 20 -36, 0 0 Z" fill="#1b4332"/>
+    <path d="M -3 -4 C -38 -10, -56 -36, -50 -48 C -34 -48, -10 -28, -3 -4 Z" fill="#2d6a4f"/>
+    <path d="M 3 -4 C 38 -10, 56 -36, 50 -48 C 34 -48, 10 -28, 3 -4 Z" fill="#2d6a4f"/>
+  </g>
+
+  <!-- Tangkai & Bunga Sempurna (Kanan Atas) -->
+  <path d="M 432 355 C 475 275, 520 215, 545 175" fill="none" stroke="#52b788" stroke-width="3.5"/>
+  <g transform="translate(548,170)">
+    <circle cx="0" cy="-16" r="11" fill="#ffffff" stroke="#d8eadc" stroke-width="1.5"/>
+    <circle cx="15" cy="-5" r="11" fill="#ffffff" stroke="#d8eadc" stroke-width="1.5"/>
+    <circle cx="10" cy="13" r="11" fill="#ffffff" stroke="#d8eadc" stroke-width="1.5"/>
+    <circle cx="-10" cy="13" r="11" fill="#ffffff" stroke="#d8eadc" stroke-width="1.5"/>
+    <circle cx="-15" cy="-5" r="11" fill="#ffffff" stroke="#d8eadc" stroke-width="1.5"/>
+    <circle cx="0" cy="0" r="8" fill="#ffb703"/>
+  </g>
+
+  <!-- Tangkai & Buah Semu Stroberi (Kiri Bawah) -->
+  <path d="M 404 362 C 350 340, 310 315, 290 295" fill="none" stroke="#52b788" stroke-width="3.5"/>
+  <g transform="translate(285,305)">
+    <path d="M 0 -8 C 22 -8, 28 18, 14 38 C 6 48, -6 48, -14 38 C -28 18, -22 -8, 0 -8 Z" fill="url(#berryGrad)"/>
+    <!-- Kelopak buah -->
+    <path d="M -16 -6 L 0 -14 L 16 -6 L 6 -2 L 0 -8 L -6 -2 Z" fill="#2d6a4f"/>
+    <!-- Biji Achene -->
+    <circle cx="-8" cy="10" r="1.6" fill="#ffe066"/>
+    <circle cx="4" cy="8" r="1.6" fill="#ffe066"/>
+    <circle cx="-3" cy="20" r="1.6" fill="#ffe066"/>
+    <circle cx="9" cy="22" r="1.6" fill="#ffe066"/>
+    <circle cx="-7" cy="30" r="1.6" fill="#ffe066"/>
+    <circle cx="3" cy="34" r="1.6" fill="#ffe066"/>
+  </g>
+
+  <!-- Callout Label Kiri -->
+  <g font-size="12" fill="#1d2d25">
+    <line x1="205" y1="150" x2="170" y2="135" stroke="#2d6a4f" stroke-width="1.5"/>
+    <text x="45" y="130" font-weight="700" fill="#1b4332">1. Daun Trifoliate</text>
+    <text x="45" y="146" font-size="11" fill="#52665c">Majemuk 3 anak daun bergerigi</text>
+
+    <line x1="265" y1="322" x2="185" y2="322" stroke="#e63946" stroke-width="1.5"/>
+    <text x="45" y="316" font-weight="700" fill="#c9182b">2. Buah Semu &amp; Achene</text>
+    <text x="45" y="332" font-size="11" fill="#52665c">Reseptakel membesar; biji di luar</text>
+
+    <line x1="355" y1="450" x2="220" y2="450" stroke="#795548" stroke-width="1.5"/>
+    <text x="45" y="445" font-weight="700" fill="#5d4037">3. Akar Serabut</text>
+    <text x="45" y="461" font-size="11" fill="#52665c">Dangkal &amp; menyebar (15–30 cm)</text>
+  </g>
+
+  <!-- Callout Label Kanan -->
+  <g font-size="12" fill="#1d2d25">
+    <line x1="566" y1="168" x2="625" y2="155" stroke="#e09f3e" stroke-width="1.5"/>
+    <text x="632" y="150" font-weight="700" fill="#1b4332">4. Bunga Sempurna</text>
+    <text x="632" y="166" font-size="11" fill="#52665c">5 kelopak, 5 mahkota putih</text>
+
+    <line x1="444" y1="358" x2="555" y2="275" stroke="#2d6a4f" stroke-width="1.5"/>
+    <text x="562" y="270" font-weight="700" fill="#1b4332">5. Crown (Batang Roset)</text>
+    <text x="562" y="286" font-size="11" fill="#52665c">Pangkal tumbuh daun &amp; bunga</text>
+
+    <line x1="636" y1="366" x2="670" y2="355" stroke="#40916c" stroke-width="1.5"/>
+    <text x="632" y="442" font-weight="700" fill="#1b4332">6. Stolon (Geragih)</text>
+    <text x="632" y="458" font-size="11" fill="#52665c">Batang merambat pembentuk anakan</text>
+  </g>
+</svg>

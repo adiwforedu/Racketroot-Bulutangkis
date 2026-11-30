@@ -38,7 +38,7 @@ window.GreenpediaAPI = (function () {
   function sanitizeUrl(url) {
     if (!url) return '';
     const trimmed = String(url).trim();
-    if (/^(https?:\/\/|data:image\/)/i.test(trimmed)) {
+    if (/^(https?:\/\/|data:image\/|assets\/)/i.test(trimmed)) {
       return trimmed;
     }
     return '';
@@ -52,6 +52,74 @@ window.GreenpediaAPI = (function () {
     if (!url) return '';
     const match = String(url).match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
     return match ? 'https://www.youtube.com/embed/' + match[1] : '';
+  }
+
+  /**
+   * Mendukung YouTube, TikTok, Instagram, Google Drive, Vimeo, dan file video langsung (.mp4/.webm).
+   */
+  function resolveVideoEmbed(url) {
+    const clean = sanitizeUrl(url);
+    if (!clean) return { platform: 'unknown', type: 'none', embedUrl: '', originalUrl: '' };
+
+    // 1. YouTube
+    const yt = youtubeEmbedUrl(clean);
+    if (yt) return { platform: 'YouTube', type: 'iframe', embedUrl: yt, originalUrl: clean, aspect: '16/9' };
+
+    // 2. TikTok
+    const tt = clean.match(/tiktok\.com\/@[^/]+\/video\/(\d+)/i) || clean.match(/tiktok\.com\/.*\/video\/(\d+)/i);
+    if (tt) {
+      return {
+        platform: 'TikTok',
+        type: 'iframe',
+        embedUrl: 'https://www.tiktok.com/embed/v2/' + tt[1],
+        originalUrl: clean,
+        aspect: '9/16'
+      };
+    }
+
+    // 3. Instagram (Reels / Post / TV)
+    const ig = clean.match(/instagram\.com\/(?:reel|p|tv)\/([A-Za-z0-9_-]+)/i);
+    if (ig) {
+      return {
+        platform: 'Instagram',
+        type: 'iframe',
+        embedUrl: 'https://www.instagram.com/p/' + ig[1] + '/embed',
+        originalUrl: clean,
+        aspect: '4/5'
+      };
+    }
+
+    // 4. Google Drive Video
+    const gd = clean.match(/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/i);
+    if (gd) {
+      return {
+        platform: 'Google Drive',
+        type: 'iframe',
+        embedUrl: 'https://drive.google.com/file/d/' + gd[1] + '/preview',
+        originalUrl: clean,
+        aspect: '16/9'
+      };
+    }
+
+    // 5. Vimeo
+    const vm = clean.match(/vimeo\.com\/(\d+)/i);
+    if (vm) {
+      return {
+        platform: 'Vimeo',
+        type: 'iframe',
+        embedUrl: 'https://player.vimeo.com/video/' + vm[1],
+        originalUrl: clean,
+        aspect: '16/9'
+      };
+    }
+
+    // 6. Direct HTML5 video
+    if (/\.(mp4|webm|ogg)(\?.*)?$/i.test(clean)) {
+      return { platform: 'Video Langsung', type: 'video', embedUrl: clean, originalUrl: clean, aspect: '16/9' };
+    }
+
+    // 7. Platform lainnya (Facebook, Canva, dll.)
+    return { platform: 'Video Eksternal', type: 'link', embedUrl: '', originalUrl: clean, aspect: '16/9' };
   }
 
   function getToken() {
@@ -143,6 +211,7 @@ window.GreenpediaAPI = (function () {
     sanitizeUrl,
     formatMultilineHtml,
     youtubeEmbedUrl,
+    resolveVideoEmbed,
     getToken,
     getUser,
     setSession,
