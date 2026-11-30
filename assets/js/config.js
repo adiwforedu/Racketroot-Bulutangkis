@@ -11,7 +11,7 @@ window.RACKETROOT_CONFIG = {
   APP_TAGLINE: 'Ensiklopedia Digital Tanaman & Jurnal Pertumbuhan',
   // Ganti URL di bawah ini dengan URL Web App hasil deployment Google Apps Script Anda
   // Contoh: 'https://script.google.com/macros/s/AKfycbx.../exec'
-  API_URL: localStorage.getItem('racketroot_api_url') || '',
+  API_URL: localStorage.getItem('racketroot_api_url') || 'https://script.google.com/macros/s/AKfycbx124Gkdv-bh1JSoyVLjasCj8DzWHlU0ggm78MYu9jwuyq_Aqi72-4pFkfwg6wSsksS/exec',
   
   // Mode fallback lokal: jika API_URL belum diisi, aplikasi menggunakan data awal Stroberi
   // dari assets/data/seed-strawberry.js agar halaman publik tetap bisa dieksplorasi,
