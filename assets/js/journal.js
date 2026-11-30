@@ -1,15 +1,18 @@
-﻿/**
- * RACKETROOT - Modul Khusus Jurnal Harian Pertumbuhan Tanaman
- * Menggunakan data pengamatan aktual dari Google Sheets (bukan simulasi).
+/**
+ * RACKETROOT - Modul Jurnal Harian Pertumbuhan Tanaman
+ * Mendukung tampilan Publik (Baca Saja), Mode Editor (via Kode Akses / Admin),
+ * tampilan foto proporsional di rekap jurnal, serta opsi ekspor/cetak dengan atau tanpa foto.
  */
 window.RacketrootJournal = (function () {
   const API = window.RacketrootAPI;
   const { escapeHtml, sanitizeUrl } = API;
+  const normalizeImg = API.normalizeImageUrl || sanitizeUrl;
 
   let JSTATE = {
     filterPlant: '',
     filterCode: '',
-    activeTab: 'riwayat' // riwayat | grafik | timeline | galeri
+    activeTab: 'riwayat', // riwayat | grafik | timeline | galeri
+    includePhotosInExport: true
   };
 
   function calcAgeDays(plantingDate, obsDate) {
@@ -27,7 +30,7 @@ window.RacketrootJournal = (function () {
       .sort((a, b) => String(a.observation_date).localeCompare(String(b.observation_date)));
 
     if (valid.length === 0) {
-      return `<div class="chart-box"><p style="margin:0;color:var(--text-muted)">Belum ada data aktual untuk grafik ${escapeHtml(title)}. Tambahkan catatan jurnal terlebih dahulu.</p></div>`;
+      return `<div class="chart-box"><p style="margin:0;color:var(--text-muted)">Belum ada data aktual untuk grafik ${escapeHtml(title)}.</p></div>`;
     }
 
     const width = 680;
@@ -72,7 +75,7 @@ window.RacketrootJournal = (function () {
     `;
   }
 
-  function exportToCsv(records) {
+  function exportToCsv(records, includePhotos) {
     if (!records.length) {
       alert('Tidak ada data jurnal untuk diekspor.');
       return;
@@ -84,26 +87,51 @@ window.RacketrootJournal = (function () {
       'watering_status', 'fertilizing_status', 'care_actions',
       'pest_disease', 'issues_found', 'handling_actions', 'progress_notes', 'observer_name'
     ];
+    if (includePhotos) {
+      headers.push('photo_url');
+    }
     const csvRows = [headers.join(',')];
     records.forEach((r) => {
-      const row = headers.map((h) => `"${String(r[h] || '').replace(/"/g, '""')}"`);
+      const row = headers.map((h) => {
+        const val = h === 'photo_url' ? normalizeImg(r[h] || '') : (r[h] || '');
+        return `"${String(val).replace(/"/g, '""')}"`;
+      });
       csvRows.push(row.join(','));
     });
     const blob = new Blob(['\uFEFF' + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'jurnal-pertumbuhan-racketroot-' + new Date().toISOString().slice(0, 10) + '.csv';
+    const suffix = includePhotos ? 'dengan-foto' : 'teks-saja';
+    a.download = `jurnal-pertumbuhan-racketroot-${suffix}-${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
   }
 
-  function render(container, adminData, callbacks) {
-    const allJournals = (adminData.Plant_Journals || []).slice()
+  function printJournal(includePhotos) {
+    if (!includePhotos) {
+      document.body.classList.add('print-no-photos');
+    } else {
+      document.body.classList.remove('print-no-photos');
+    }
+    const cleanup = () => {
+      document.body.classList.remove('print-no-photos');
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+    window.print();
+  }
+
+  function render(container, dataObj, callbacks) {
+    const cb = callbacks || {};
+    const isPublicMode = Boolean(cb.isPublicMode);
+    const canEdit = cb.canEdit !== undefined ? Boolean(cb.canEdit) : true;
+
+    const allJournals = (dataObj.Plant_Journals || dataObj.journals || []).slice()
       .sort((a, b) => String(b.observation_date || '').localeCompare(String(a.observation_date || '')));
-    const plants = adminData.Plants || [];
+    const plants = dataObj.Plants || dataObj.plants || [];
 
     const plantNames = [...new Set(allJournals.map((j) => j.plant_name).filter(Boolean))];
     const plantCodes = [...new Set(allJournals.map((j) => j.plant_code).filter(Boolean))];
@@ -125,11 +153,11 @@ window.RacketrootJournal = (function () {
       const dl = Number(lastRec.leaf_count || 0) - Number(firstRec.leaf_count || 0);
       const dd = calcAgeDays(firstRec.observation_date, lastRec.observation_date);
       comparisonHtml = `
-        <div class="stats-grid" style="margin-top:0">
-          <div class="stat-card"><div class="stat-icon">📅</div><div><div class="stat-value">${dd} Hari</div><div class="stat-label">${escapeHtml(firstRec.observation_date)} &rarr; ${escapeHtml(lastRec.observation_date)}</div></div></div>
-          <div class="stat-card"><div class="stat-icon">📏</div><div><div class="stat-value">${Number(dh) >= 0 ? '+' : ''}${dh} cm</div><div class="stat-label">Pertambahan Tinggi (${escapeHtml(firstRec.height_cm)} &rarr; ${escapeHtml(lastRec.height_cm)} cm)</div></div></div>
-          <div class="stat-card"><div class="stat-icon">🍃</div><div><div class="stat-value">${dl >= 0 ? '+' : ''}${dl} helai</div><div class="stat-label">Perubahan Jumlah Daun (${escapeHtml(firstRec.leaf_count)} &rarr; ${escapeHtml(lastRec.leaf_count)})</div></div></div>
-          <div class="stat-card"><div class="stat-icon">💚</div><div><div class="stat-value">${escapeHtml(lastRec.plant_condition || '-')}</div><div class="stat-label">Kondisi Pengamatan Terakhir</div></div></div>
+        <div class="journal-stats-grid">
+          <div class="journal-stat-card"><div class="journal-stat-icon">📅</div><div><div class="journal-stat-value">${dd} Hari</div><div class="journal-stat-label">${escapeHtml(firstRec.observation_date)} &rarr; ${escapeHtml(lastRec.observation_date)}</div></div></div>
+          <div class="journal-stat-card"><div class="journal-stat-icon">📏</div><div><div class="journal-stat-value">${Number(dh) >= 0 ? '+' : ''}${dh} cm</div><div class="journal-stat-label">Pertambahan Tinggi (${escapeHtml(firstRec.height_cm)} &rarr; ${escapeHtml(lastRec.height_cm)} cm)</div></div></div>
+          <div class="journal-stat-card"><div class="journal-stat-icon">🍃</div><div><div class="journal-stat-value">${dl >= 0 ? '+' : ''}${dl} helai</div><div class="journal-stat-label">Perubahan Daun (${escapeHtml(firstRec.leaf_count)} &rarr; ${escapeHtml(lastRec.leaf_count)})</div></div></div>
+          <div class="journal-stat-card"><div class="journal-stat-icon">💚</div><div><div class="journal-stat-value">${escapeHtml(lastRec.plant_condition || '-')}</div><div class="journal-stat-label">Kondisi Terakhir</div></div></div>
         </div>
       `;
     } else if (lastRec) {
@@ -140,42 +168,67 @@ window.RacketrootJournal = (function () {
     if (JSTATE.activeTab === 'riwayat') {
       tabBody = filtered.length ? `
         <div class="table-wrap">
-          <table class="data-table">
+          <table class="data-table journal-rekap-table">
             <thead>
               <tr>
                 <th>Tanggal</th>
+                <th class="journal-photo-col">Dokumentasi</th>
                 <th>Tanaman &amp; Kode</th>
-                <th>Umur</th>
-                <th>Kondisi</th>
+                <th>Umur &amp; Kondisi</th>
                 <th>Tinggi / Daun</th>
                 <th>Perawatan &amp; Catatan</th>
-                <th class="no-print">Aksi</th>
+                ${canEdit ? '<th class="no-print">Aksi</th>' : ''}
               </tr>
             </thead>
             <tbody>
-              ${filtered.map((r) => `
-                <tr>
-                  <td style="white-space:nowrap"><strong>${escapeHtml(r.observation_date)}</strong></td>
-                  <td><strong>${escapeHtml(r.plant_name)}</strong><br><small style="color:var(--text-muted)">${escapeHtml(r.plant_code || '-')}</small></td>
-                  <td>${r.plant_age_days !== '' ? escapeHtml(r.plant_age_days) + ' hr' : '-'}</td>
-                  <td><span class="badge">${escapeHtml(r.plant_condition || '-')}</span></td>
-                  <td>${escapeHtml(r.height_cm || 0)} cm<br><small>${escapeHtml(r.leaf_count || 0)} daun</small></td>
-                  <td style="max-width:260px">
-                    <small><strong>Siram:</strong> ${escapeHtml(r.watering_status || '-')} | <strong>Pupuk:</strong> ${escapeHtml(r.fertilizing_status || '-')}</small><br>
-                    <small>${escapeHtml(r.progress_notes || '')}</small>
-                  </td>
-                  <td class="no-print">
-                    <div class="action-btns">
-                      <button class="btn-sm edit" data-jedit="${escapeHtml(r.id)}">Edit</button>
-                      <button class="btn-sm del" data-jdel="${escapeHtml(r.id)}">Hapus</button>
-                    </div>
-                  </td>
-                </tr>
-              `).join('')}
+              ${filtered.map((r) => {
+                const photoSrc = normalizeImg(r.photo_url);
+                return `
+                  <tr>
+                    <td style="white-space:nowrap">
+                      <strong>${escapeHtml(r.observation_date)}</strong>
+                      ${r.observer_name ? `<br><small style="color:var(--text-muted)">✍️ ${escapeHtml(r.observer_name)}</small>` : ''}
+                    </td>
+                    <td class="journal-photo-cell">
+                      ${photoSrc ? `
+                        <button type="button" class="journal-thumb-btn" data-zoom-photo="${escapeHtml(photoSrc)}" data-zoom-title="${escapeHtml(r.plant_name + ' (' + (r.plant_code || '-') + ') • ' + r.observation_date)}" title="Klik untuk perbesar foto">
+                          <img src="${photoSrc}" alt="Foto ${escapeHtml(r.plant_name)}" class="journal-rekap-thumb" loading="lazy">
+                        </button>
+                      ` : `<div class="journal-rekap-no-photo" title="Tidak ada foto">📷<span>-</span></div>`}
+                    </td>
+                    <td>
+                      <strong>${escapeHtml(r.plant_name)}</strong><br>
+                      <small style="color:var(--text-muted)">Kode: ${escapeHtml(r.plant_code || '-')}</small>
+                    </td>
+                    <td>
+                      <span class="badge">${escapeHtml(r.plant_condition || '-')}</span><br>
+                      <small style="color:var(--text-muted)">${r.plant_age_days !== '' && r.plant_age_days !== undefined ? 'Umur ' + escapeHtml(r.plant_age_days) + ' hr' : '-'}</small>
+                    </td>
+                    <td style="white-space:nowrap">
+                      <strong>${escapeHtml(r.height_cm || 0)} cm</strong><br>
+                      <small>${escapeHtml(r.leaf_count || 0)} helai daun</small>
+                    </td>
+                    <td class="journal-notes-cell">
+                      <small><strong>Siram:</strong> ${escapeHtml(r.watering_status || '-')} | <strong>Pupuk:</strong> ${escapeHtml(r.fertilizing_status || '-')}</small>
+                      ${r.care_actions ? `<br><small><strong>Rawat:</strong> ${escapeHtml(r.care_actions)}</small>` : ''}
+                      ${r.pest_disease ? `<br><small style="color:var(--berry-red)"><strong>⚠️ Hama:</strong> ${escapeHtml(r.pest_disease)}</small>` : ''}
+                      ${r.progress_notes ? `<br><small style="color:var(--text-muted)">${escapeHtml(r.progress_notes)}</small>` : ''}
+                    </td>
+                    ${canEdit ? `
+                      <td class="no-print">
+                        <div class="action-btns">
+                          <button class="btn-sm edit" data-jedit="${escapeHtml(r.id)}">Edit</button>
+                          <button class="btn-sm del" data-jdel="${escapeHtml(r.id)}">Hapus</button>
+                        </div>
+                      </td>
+                    ` : ''}
+                  </tr>
+                `;
+              }).join('')}
             </tbody>
           </table>
         </div>
-      ` : '<p style="color:var(--text-muted)">Belum ada catatan jurnal pengamatan. Klik "+ Catat Jurnal Baru" untuk memulai dokumentasi aktual.</p>';
+      ` : '<p style="color:var(--text-muted)">Belum ada catatan jurnal pengamatan.</p>';
     } else if (JSTATE.activeTab === 'grafik') {
       tabBody = `
         <div style="display:grid;gap:18px">
@@ -186,40 +239,83 @@ window.RacketrootJournal = (function () {
     } else if (JSTATE.activeTab === 'timeline') {
       tabBody = filtered.length ? `
         <div class="timeline-list">
-          ${filtered.map((r) => `
-            <div class="timeline-item">
-              <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
-                <strong>📅 ${escapeHtml(r.observation_date)} — ${escapeHtml(r.plant_name)} (${escapeHtml(r.plant_code || '-')})</strong>
-                <span class="badge">${escapeHtml(r.plant_condition)} • Umur ${escapeHtml(r.plant_age_days || '-')} hari</span>
+          ${filtered.map((r) => {
+            const photoSrc = normalizeImg(r.photo_url);
+            return `
+              <div class="timeline-item">
+                <div class="timeline-item-inner">
+                  ${photoSrc ? `
+                    <button type="button" class="journal-thumb-btn journal-photo-print" data-zoom-photo="${escapeHtml(photoSrc)}" data-zoom-title="${escapeHtml(r.plant_name + ' • ' + r.observation_date)}">
+                      <img src="${photoSrc}" alt="${escapeHtml(r.plant_name)}" class="journal-timeline-thumb" loading="lazy">
+                    </button>
+                  ` : ''}
+                  <div style="flex:1;min-width:0">
+                    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
+                      <strong>📅 ${escapeHtml(r.observation_date)} — ${escapeHtml(r.plant_name)} (${escapeHtml(r.plant_code || '-')})</strong>
+                      <span class="badge">${escapeHtml(r.plant_condition)} • Umur ${escapeHtml(r.plant_age_days || '-')} hari</span>
+                    </div>
+                    <p style="margin:8px 0 4px;font-size:0.9rem">Tinggi: <strong>${escapeHtml(r.height_cm || 0)} cm</strong> | Daun: <strong>${escapeHtml(r.leaf_count || 0)} helai</strong> | Media: ${escapeHtml(r.media_condition || '-')}</p>
+                    ${r.pest_disease ? `<p style="margin:4px 0;font-size:0.88rem;color:var(--berry-red)">⚠️ Gangguan: ${escapeHtml(r.pest_disease)} — Penanganan: ${escapeHtml(r.handling_actions || '-')}</p>` : ''}
+                    <p style="margin:4px 0 0;font-size:0.9rem;color:var(--text-muted)">${escapeHtml(r.progress_notes || '')}</p>
+                  </div>
+                </div>
               </div>
-              <p style="margin:8px 0 4px;font-size:0.9rem">Tinggi: <strong>${escapeHtml(r.height_cm || 0)} cm</strong> | Daun: <strong>${escapeHtml(r.leaf_count || 0)} helai</strong> | Media: ${escapeHtml(r.media_condition || '-')}</p>
-              ${r.pest_disease ? `<p style="margin:4px 0;font-size:0.88rem;color:var(--berry-red)">⚠️ Gangguan: ${escapeHtml(r.pest_disease)} — Penanganan: ${escapeHtml(r.handling_actions || '-')}</p>` : ''}
-              <p style="margin:4px 0 0;font-size:0.9rem;color:var(--text-muted)">${escapeHtml(r.progress_notes || '')}</p>
-            </div>
-          `).join('')}
+            `;
+          }).join('')}
         </div>
       ` : '<p style="color:var(--text-muted)">Belum ada data timeline.</p>';
     } else {
-      const withPhotos = filtered.filter((r) => sanitizeUrl(r.photo_url));
+      const withPhotos = filtered.filter((r) => normalizeImg(r.photo_url));
       tabBody = withPhotos.length ? `
         <div class="grid-3">
-          ${withPhotos.map((r) => `
-            <article class="card">
-              <div class="card-media"><img src="${sanitizeUrl(r.photo_url)}" alt="${escapeHtml(r.plant_name)}" loading="lazy"></div>
-              <div class="card-body">
-                <span class="badge">${escapeHtml(r.observation_date)}</span>
-                <h4 class="card-title" style="font-size:1rem">${escapeHtml(r.plant_name)} (${escapeHtml(r.plant_code || '-')})</h4>
-                <p class="card-text">${escapeHtml(r.progress_notes || r.plant_condition || '')}</p>
-              </div>
-            </article>
-          `).join('')}
+          ${withPhotos.map((r) => {
+            const photoSrc = normalizeImg(r.photo_url);
+            return `
+              <article class="card">
+                <div class="card-media" style="cursor:zoom-in" data-zoom-photo="${escapeHtml(photoSrc)}" data-zoom-title="${escapeHtml(r.plant_name + ' (' + (r.plant_code || '-') + ') • ' + r.observation_date)}">
+                  <img src="${photoSrc}" alt="${escapeHtml(r.plant_name)}" loading="lazy">
+                </div>
+                <div class="card-body">
+                  <span class="badge">${escapeHtml(r.observation_date)}</span>
+                  <h4 class="card-title" style="font-size:1rem">${escapeHtml(r.plant_name)} (${escapeHtml(r.plant_code || '-')})</h4>
+                  <p class="card-text">${escapeHtml(r.progress_notes || r.plant_condition || '')}</p>
+                </div>
+              </article>
+            `;
+          }).join('')}
         </div>
       ` : '<p style="color:var(--text-muted)">Belum ada dokumentasi foto perkembangan yang tersimpan.</p>';
     }
 
+    const accessBarHtml = isPublicMode ? `
+      <div class="editor-access-banner no-print ${canEdit ? 'unlocked' : 'locked'}">
+        <div class="editor-access-info">
+          <span class="editor-access-badge">${canEdit ? '🔓 Mode Editor Aktif' : '🔒 Mode Publik (Lihat Saja)'}</span>
+          <small>${canEdit
+            ? 'Anda memiliki akses untuk menambah, mengedit, dan menghapus catatan jurnal.'
+            : 'Publik hanya dapat melihat & mengunduh rekap. Masukkan Kode Akses untuk menambah, mengedit, atau menghapus.'}</small>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          ${canEdit ? `
+            <button type="button" id="jAddBtn" class="btn btn-berry" style="padding:9px 16px;min-height:40px">+ Catat Jurnal Baru</button>
+            <button type="button" id="jLockBtn" class="btn btn-outline" style="padding:9px 14px;min-height:40px">🔒 Kunci</button>
+          ` : `
+            <button type="button" id="jUnlockBtn" class="btn btn-berry" style="padding:9px 16px;min-height:40px">🔑 Masukkan Kode Akses</button>
+          `}
+        </div>
+      </div>
+    ` : '';
+
     container.innerHTML = `
-      <div class="admin-card no-print" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px">
-        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+      ${accessBarHtml}
+
+      <div class="print-only-header">
+        <h2>🌱 RACKETROOT — Rekap Jurnal Pertumbuhan Tanaman</h2>
+        <p>Dicetak pada: ${new Date().toLocaleDateString('id-ID', { dateStyle: 'long' })} • Total Catatan: ${filtered.length}</p>
+      </div>
+
+      <div class="info-panel no-print journal-toolbar">
+        <div class="journal-filters">
           <select id="jFilterPlant" class="input-control">
             <option value="">Semua Tanaman (${plantNames.length})</option>
             ${plantNames.map((n) => `<option value="${escapeHtml(n)}" ${JSTATE.filterPlant === n ? 'selected' : ''}>${escapeHtml(n)}</option>`).join('')}
@@ -229,56 +325,92 @@ window.RacketrootJournal = (function () {
             ${plantCodes.map((c) => `<option value="${escapeHtml(c)}" ${JSTATE.filterCode === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
           </select>
         </div>
-        <div style="display:flex;flex-wrap:wrap;gap:8px">
-          <button id="jExportCsvBtn" class="btn btn-outline" style="padding:9px 15px;min-height:40px">📥 Ekspor CSV</button>
-          <button id="jPrintPdfBtn" class="btn btn-outline" style="padding:9px 15px;min-height:40px">🖨️ Cetak / PDF</button>
-          <button id="jAddBtn" class="btn btn-berry" style="padding:9px 18px;min-height:40px">+ Catat Jurnal Baru</button>
+
+        <div class="journal-export-actions">
+          <label class="journal-export-check" title="Atur apakah foto dokumentasi ikut diunduh/dicetak">
+            <input type="checkbox" id="jIncludePhotosCheck" ${JSTATE.includePhotosInExport ? 'checked' : ''}>
+            <span>Sertakan Foto/Gambar</span>
+          </label>
+          <button type="button" id="jExportCsvBtn" class="btn btn-outline" style="padding:8px 14px;min-height:38px">📥 Download CSV</button>
+          <button type="button" id="jPrintPdfBtn" class="btn btn-outline" style="padding:8px 14px;min-height:38px">🖨️ Cetak / PDF</button>
+          ${!isPublicMode ? `<button type="button" id="jAddBtn" class="btn btn-berry" style="padding:8px 16px;min-height:38px">+ Catat Jurnal Baru</button>` : ''}
         </div>
       </div>
 
-      <div class="admin-card">
+      <div class="info-panel">
         <h3 style="margin-top:0;color:var(--green-dark)">📈 Ringkasan &amp; Perbandingan Perkembangan Aktual</h3>
         ${comparisonHtml}
       </div>
 
       <div class="tabs no-print">
-        <button class="tab-btn ${JSTATE.activeTab === 'riwayat' ? 'active' : ''}" data-jtab="riwayat">📋 Riwayat Pengamatan (${filtered.length})</button>
+        <button class="tab-btn ${JSTATE.activeTab === 'riwayat' ? 'active' : ''}" data-jtab="riwayat">📋 Rekap Jurnal (${filtered.length})</button>
         <button class="tab-btn ${JSTATE.activeTab === 'grafik' ? 'active' : ''}" data-jtab="grafik">📊 Grafik Pertumbuhan</button>
         <button class="tab-btn ${JSTATE.activeTab === 'timeline' ? 'active' : ''}" data-jtab="timeline">🕒 Timeline Perkembangan</button>
         <button class="tab-btn ${JSTATE.activeTab === 'galeri' ? 'active' : ''}" data-jtab="galeri">📸 Galeri Foto</button>
       </div>
 
-      <div class="admin-card">
+      <div class="info-panel">
         ${tabBody}
       </div>
     `;
 
     document.getElementById('jFilterPlant').addEventListener('change', (e) => {
       JSTATE.filterPlant = e.target.value;
-      render(container, adminData, callbacks);
+      render(container, dataObj, cb);
     });
     document.getElementById('jFilterCode').addEventListener('change', (e) => {
       JSTATE.filterCode = e.target.value;
-      render(container, adminData, callbacks);
+      render(container, dataObj, cb);
     });
-    document.getElementById('jExportCsvBtn').addEventListener('click', () => exportToCsv(filtered));
-    document.getElementById('jPrintPdfBtn').addEventListener('click', () => window.print());
-    document.getElementById('jAddBtn').addEventListener('click', () => callbacks.openCreateJournal(plants));
+
+    const incCheck = document.getElementById('jIncludePhotosCheck');
+    if (incCheck) {
+      incCheck.addEventListener('change', (e) => {
+        JSTATE.includePhotosInExport = e.target.checked;
+      });
+    }
+
+    document.getElementById('jExportCsvBtn').addEventListener('click', () => exportToCsv(filtered, JSTATE.includePhotosInExport));
+    document.getElementById('jPrintPdfBtn').addEventListener('click', () => printJournal(JSTATE.includePhotosInExport));
+
+    const addBtn = document.getElementById('jAddBtn');
+    if (addBtn && cb.openCreateJournal) {
+      addBtn.addEventListener('click', () => cb.openCreateJournal(plants));
+    }
+    const unlockBtn = document.getElementById('jUnlockBtn');
+    if (unlockBtn && cb.onUnlockRequest) {
+      unlockBtn.addEventListener('click', cb.onUnlockRequest);
+    }
+    const lockBtn = document.getElementById('jLockBtn');
+    if (lockBtn && cb.onLockRequest) {
+      lockBtn.addEventListener('click', cb.onLockRequest);
+    }
 
     container.querySelectorAll('[data-jtab]').forEach((btn) => {
       btn.addEventListener('click', () => {
         JSTATE.activeTab = btn.dataset.jtab;
-        render(container, adminData, callbacks);
+        render(container, dataObj, cb);
       });
     });
+
+    container.querySelectorAll('[data-zoom-photo]').forEach((el) => {
+      el.addEventListener('click', () => {
+        if (cb.onOpenPhoto) {
+          cb.onOpenPhoto(el.dataset.zoomPhoto, el.dataset.zoomTitle || 'Dokumentasi Foto');
+        }
+      });
+    });
+
     container.querySelectorAll('[data-jedit]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const rec = allJournals.find((x) => x.id === btn.dataset.jedit);
-        if (rec) callbacks.openEditJournal(rec, plants);
+        if (rec && cb.openEditJournal) cb.openEditJournal(rec, plants);
       });
     });
     container.querySelectorAll('[data-jdel]').forEach((btn) => {
-      btn.addEventListener('click', () => callbacks.deleteJournal(btn.dataset.jdel));
+      btn.addEventListener('click', () => {
+        if (cb.deleteJournal) cb.deleteJournal(btn.dataset.jdel);
+      });
     });
   }
 

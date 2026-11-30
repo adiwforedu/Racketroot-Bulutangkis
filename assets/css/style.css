@@ -1,4 +1,4 @@
-﻿/* ==========================================================================
+/* ==========================================================================
    RACKETROOT – Stylesheet Utama (Plantify-Inspired Clean Botanical UI)
    Palet: Putih (#ffffff), Latar Lembut (#f4f7f5), Hijau Utama (#2d6a4f),
           Hijau Tua (#1b4332), Lime Card (#c5f299), Aksen Stroberi (#e63946)
@@ -951,6 +951,546 @@ button {
   flex-wrap: wrap;
 }
 
+/* ==========================================================================
+   MODUL JURNAL PUBLIK, MODE EDITOR & JADWAL PIKET EKSKUL BULUTANGKIS
+   ========================================================================== */
+
+.editor-access-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: var(--radius-md);
+  margin-bottom: 18px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.editor-access-banner.unlocked {
+  background: linear-gradient(135deg, #edf9e3, #dff5cc);
+  border-color: #b7e49c;
+}
+
+.editor-access-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.editor-access-badge {
+  font-weight: 800;
+  font-size: 0.92rem;
+  color: var(--green-dark);
+}
+
+.editor-access-info small {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+/* Toast Notifications */
+.toast-container {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 1200;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 340px;
+}
+
+.toast {
+  padding: 12px 16px;
+  border-radius: 12px;
+  color: #fff;
+  font-size: 0.88rem;
+  font-weight: 600;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
+  background: var(--green-primary);
+}
+
+.toast.error { background: var(--berry-red); }
+.toast.info { background: #264653; }
+
+/* Journal Toolbar & Export Checkbox */
+.journal-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 18px;
+}
+
+.journal-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.journal-export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.journal-export-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: var(--bg-soft);
+  border: 1px solid #cce3d4;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--green-dark);
+  cursor: pointer;
+  user-select: none;
+}
+
+.journal-export-check input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--green-primary);
+  cursor: pointer;
+}
+
+.journal-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+
+.journal-stat-card {
+  background: var(--bg-page);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.journal-stat-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--bg-soft);
+  display: grid;
+  place-items: center;
+  font-size: 1.1rem;
+  flex-shrink: 0;
+}
+
+.journal-stat-value {
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: var(--green-dark);
+  line-height: 1.2;
+}
+
+.journal-stat-label {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+/* Data Table & Proportional Rekap Photos */
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.data-table th,
+.data-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--border-color);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.data-table th {
+  background: var(--bg-soft);
+  color: var(--green-dark);
+  font-weight: 800;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.data-table tr:hover td {
+  background: #fafdfb;
+}
+
+.journal-photo-cell {
+  width: 96px;
+}
+
+.journal-thumb-btn {
+  padding: 0;
+  border: 2px solid var(--border-color);
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
+  display: inline-block;
+  cursor: zoom-in;
+  transition: var(--transition);
+}
+
+.journal-thumb-btn:hover {
+  border-color: var(--green-primary);
+  transform: scale(1.04);
+}
+
+.journal-rekap-thumb {
+  width: 78px;
+  height: 58px;
+  object-fit: cover;
+  display: block;
+}
+
+.journal-rekap-no-photo {
+  width: 78px;
+  height: 58px;
+  border-radius: 10px;
+  background: var(--bg-page);
+  border: 1px dashed #cfdcd4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.journal-notes-cell {
+  min-width: 210px;
+  max-width: 300px;
+  line-height: 1.45;
+}
+
+.action-btns {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.btn-sm {
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  border: 1px solid var(--border-color);
+  background: #fff;
+  color: var(--green-dark);
+  transition: var(--transition);
+}
+
+.btn-sm.edit:hover {
+  background: var(--bg-soft);
+  border-color: var(--green-primary);
+}
+
+.btn-sm.del {
+  color: var(--berry-red);
+  border-color: #f8cfd4;
+}
+
+.btn-sm.del:hover {
+  background: var(--berry-soft);
+}
+
+.timeline-list {
+  display: grid;
+  gap: 12px;
+}
+
+.timeline-item {
+  background: var(--bg-page);
+  border: 1px solid var(--border-color);
+  border-left: 4px solid var(--green-primary);
+  border-radius: 14px;
+  padding: 14px 16px;
+}
+
+.timeline-item-inner {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.journal-timeline-thumb {
+  width: 96px;
+  height: 76px;
+  object-fit: cover;
+  display: block;
+}
+
+.chart-box {
+  background: var(--bg-page);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  padding: 16px;
+  overflow-x: auto;
+}
+
+/* Public Modal Form Grid */
+.public-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.public-form-grid .form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.public-form-grid .form-group.full {
+  grid-column: 1 / -1;
+}
+
+.public-form-grid label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--green-dark);
+}
+
+/* Jadwal Piket Ekskul Bulutangkis */
+.schedule-hero {
+  background: linear-gradient(135deg, var(--green-dark), var(--green-primary));
+  color: #fff;
+  border-radius: var(--radius-md);
+  padding: 24px 26px;
+  margin-bottom: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  box-shadow: var(--shadow-md);
+}
+
+.schedule-hero h2 {
+  margin: 0 0 6px;
+  font-size: 1.4rem;
+  font-weight: 800;
+}
+
+.schedule-hero p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.86);
+  max-width: 540px;
+}
+
+.schedule-hero-stats {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.schedule-mini-stat {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 12px;
+  padding: 10px 14px;
+  min-width: 105px;
+}
+
+.schedule-mini-stat strong {
+  display: block;
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.schedule-mini-stat span {
+  font-size: 0.74rem;
+  opacity: 0.86;
+}
+
+.schedule-week-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.schedule-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(285px, 1fr));
+  gap: 16px;
+}
+
+.schedule-day-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.schedule-day-header {
+  background: linear-gradient(135deg, var(--lime-start), var(--lime-end));
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--green-dark);
+}
+
+.schedule-week-tag {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  opacity: 0.8;
+}
+
+.schedule-day-header h3 {
+  margin: 2px 0 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.schedule-day-count {
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--green-dark);
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.schedule-member-list {
+  list-style: none;
+  margin: 0;
+  padding: 14px 16px;
+  display: grid;
+  gap: 9px;
+  flex: 1;
+}
+
+.schedule-member-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: var(--bg-page);
+  border: 1px solid var(--border-color);
+}
+
+.schedule-member-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--green-primary);
+  color: #fff;
+  font-size: 0.76rem;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.schedule-member-name {
+  flex: 1;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-main);
+  min-width: 0;
+}
+
+.schedule-member-class {
+  background: var(--bg-soft);
+  color: var(--green-dark);
+  padding: 3px 8px;
+  border-radius: 8px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.schedule-task-box {
+  padding: 12px 16px;
+  background: #fafdfb;
+  border-top: 1px solid var(--border-color);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.sch-member-edit-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.print-only-header {
+  display: none;
+}
+
+/* Print / Save PDF Styling */
+@media print {
+  .app-sidebar,
+  .app-topbar,
+  .site-footer,
+  .no-print {
+    display: none !important;
+  }
+  .app-shell {
+    display: block !important;
+  }
+  .app-main-wrap {
+    padding: 0 !important;
+  }
+  .print-only-header {
+    display: block !important;
+    margin-bottom: 14px;
+    border-bottom: 2px solid var(--green-dark);
+    padding-bottom: 8px;
+  }
+  .print-only-header h2 {
+    margin: 0 0 4px;
+    color: var(--green-dark);
+  }
+  .print-only-header p {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+  }
+  .info-panel {
+    box-shadow: none !important;
+    border: 1px solid #ccc !important;
+    break-inside: avoid;
+  }
+  body.print-no-photos .journal-photo-col,
+  body.print-no-photos .journal-photo-cell,
+  body.print-no-photos .journal-photo-print {
+    display: none !important;
+  }
+}
+
 /* Responsive Breakpoints */
 @media (max-width: 1080px) {
   .app-shell {
@@ -1140,6 +1680,38 @@ button {
   }
   .footer-links {
     justify-content: center;
+  }
+
+  /* Jurnal & Jadwal Mobile Portrait */
+  .journal-stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .journal-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .journal-filters,
+  .journal-export-actions {
+    width: 100%;
+  }
+  .journal-filters .input-control {
+    flex: 1;
+    min-width: 0;
+  }
+  .public-form-grid {
+    grid-template-columns: 1fr;
+  }
+  .timeline-item-inner {
+    flex-direction: column;
+  }
+  .schedule-grid {
+    grid-template-columns: 1fr;
+  }
+  .schedule-hero {
+    padding: 18px 16px;
+  }
+  .schedule-hero h2 {
+    font-size: 1.18rem;
   }
 }
 

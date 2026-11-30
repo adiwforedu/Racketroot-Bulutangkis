@@ -1,4 +1,4 @@
-﻿/**
+/**
  * RACKETROOT - Konfigurasi Aplikasi Frontend
  * 
  * Catatan Keamanan:
@@ -11,7 +11,7 @@ window.RACKETROOT_CONFIG = {
   APP_TAGLINE: 'Ensiklopedia Digital Tanaman & Jurnal Pertumbuhan',
   // Ganti URL di bawah ini dengan URL Web App hasil deployment Google Apps Script Anda
   // Contoh: 'https://script.google.com/macros/s/AKfycbx.../exec'
-  API_URL: localStorage.getItem('racketroot_api_url') || 'https://script.google.com/macros/s/AKfycbx124Gkdv-bh1JSoyVLjasCj8DzWHlU0ggm78MYu9jwuyq_Aqi72-4pFkfwg6wSsksS/exec',
+  API_URL: localStorage.getItem('racketroot_api_url') || '',
   
   // Mode fallback lokal: jika API_URL belum diisi, aplikasi menggunakan data awal Stroberi
   // dari assets/data/seed-strawberry.js agar halaman publik tetap bisa dieksplorasi,
@@ -23,6 +23,9 @@ window.RACKETROOT_CONFIG = {
   
   // Durasi cache respons publik di sessionStorage (dalam milidetik, 2 menit)
   PUBLIC_CACHE_TTL_MS: 2 * 60 * 1000,
-  
-  VERSION: '1.0.0'
+
+  // Kode akses editor fallback saat mode lokal (tanpa GAS API). Saat GAS aktif, kode diverifikasi di server.
+  LOCAL_EDITOR_ACCESS_CODE: 'RACKETROOT2026',
+
+  VERSION: '1.1.0'
 };

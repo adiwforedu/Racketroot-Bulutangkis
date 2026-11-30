@@ -1,5 +1,5 @@
 /**
- * GREENPEDIA – Backend Google Apps Script Web App
+ * RACKETROOT – Backend Google Apps Script Web App
  * Arsitektur: REST-like JSON API (doGet & doPost) + Google Sheets DB + Google Drive Storage
  *
  * Keamanan:
@@ -10,10 +10,11 @@
  * - LockService mencegah race condition saat operasi CRUD.
  */
 
-var SPREADSHEET_ID_PROP = 'GREENPEDIA_SPREADSHEET_ID';
-var APP_SECRET_PROP = 'GREENPEDIA_APP_SECRET';
-var DRIVE_FOLDER_PROP = 'GREENPEDIA_DRIVE_FOLDER_ID';
-var BACKUP_FOLDER_PROP = 'GREENPEDIA_BACKUP_FOLDER_ID';
+var SPREADSHEET_ID_PROP = 'RACKETROOT_SPREADSHEET_ID';
+var APP_SECRET_PROP = 'RACKETROOT_APP_SECRET';
+var DRIVE_FOLDER_PROP = 'RACKETROOT_DRIVE_FOLDER_ID';
+var BACKUP_FOLDER_PROP = 'RACKETROOT_BACKUP_FOLDER_ID';
+var EDITOR_CODE_PROP = 'RACKETROOT_EDITOR_ACCESS_CODE';
 
 /**
  * Definisi skema 12 Sheet wajib beserta kolom-kolomnya.
@@ -62,6 +63,10 @@ var SHEETS_SCHEMA = {
     'issues_found', 'handling_actions', 'progress_notes', 'photo_url',
     'observer_name', 'created_at', 'updated_at'
   ],
+  Plant_Schedules: [
+    'id', 'week_label', 'day_name', 'day_order', 'members_json', 'tasks',
+    'notes', 'status', 'created_at', 'updated_at'
+  ],
   Admin_Users: [
     'id', 'username', 'full_name', 'email', 'role', 'password_salt',
     'password_hash', 'is_active', 'last_login', 'created_at', 'updated_at'
@@ -77,13 +82,14 @@ var SHEETS_SCHEMA = {
 
 var PUBLIC_READABLE_ENTITIES = [
   'Plants', 'Categories', 'Classifications', 'Cultivation_Guides',
-  'Articles', 'Infographics', 'Videos', 'Gallery', 'References', 'Settings'
+  'Articles', 'Infographics', 'Videos', 'Gallery', 'References', 'Settings',
+  'Plant_Journals', 'Plant_Schedules'
 ];
 
 var ADMIN_CRUD_ENTITIES = [
   'Plants', 'Categories', 'Classifications', 'Cultivation_Guides',
   'Articles', 'Infographics', 'Videos', 'Gallery', 'Plant_Journals',
-  'References', 'Settings', 'Admin_Users'
+  'Plant_Schedules', 'References', 'Settings', 'Admin_Users'
 ];
 
 // ============================================================================
@@ -96,7 +102,7 @@ function doGet(e) {
     var action = params.action || 'health';
 
     if (action === 'health') {
-      return jsonResponse({ ok: true, service: 'GREENPEDIA API', version: '1.0.0', timestamp: nowIso() });
+      return jsonResponse({ ok: true, service: 'RACKETROOT API', version: '1.0.0', timestamp: nowIso() });
     }
 
     if (action === 'getPublicBootstrap') {
@@ -136,6 +142,10 @@ function doPost(e) {
       return jsonResponse(handleLogin(body.username, body.password));
     }
 
+    if (action === 'verifyAccessCode') {
+      return jsonResponse(handleVerifyAccessCode(body.accessCode));
+    }
+
     if (action === 'verifySession') {
       var sessionUser = requireAuth(body.token, ['superadmin', 'editor', 'observer']);
       return jsonResponse({ ok: true, user: sessionUser });
@@ -161,31 +171,28 @@ function doPost(e) {
     }
 
     if (action === 'createEntity') {
-      var uCreate = requireAuth(body.token, ['superadmin', 'editor', 'observer']);
       var cEntity = validateEntityName(body.entity);
-      enforceWritePermission(uCreate.role, cEntity, 'create');
+      var uCreate = requireAuthOrEditor(body.token, ['superadmin', 'editor', 'observer'], cEntity, 'create');
       var created = createRow(cEntity, body.payload || {}, uCreate);
       return jsonResponse({ ok: true, data: created, message: 'Data berhasil ditambahkan.' });
     }
 
     if (action === 'updateEntity') {
-      var uUpdate = requireAuth(body.token, ['superadmin', 'editor', 'observer']);
       var upEntity = validateEntityName(body.entity);
-      enforceWritePermission(uUpdate.role, upEntity, 'update');
+      var uUpdate = requireAuthOrEditor(body.token, ['superadmin', 'editor', 'observer'], upEntity, 'update');
       var updated = updateRow(upEntity, body.id, body.payload || {}, uUpdate);
       return jsonResponse({ ok: true, data: updated, message: 'Data berhasil diperbarui.' });
     }
 
     if (action === 'deleteEntity') {
-      var uDel = requireAuth(body.token, ['superadmin', 'editor', 'observer']);
       var dEntity = validateEntityName(body.entity);
-      enforceWritePermission(uDel.role, dEntity, 'delete');
+      requireAuthOrEditor(body.token, ['superadmin', 'editor', 'observer'], dEntity, 'delete');
       deleteRow(dEntity, body.id);
       return jsonResponse({ ok: true, message: 'Data berhasil dihapus.' });
     }
 
     if (action === 'uploadImage') {
-      var uImg = requireAuth(body.token, ['superadmin', 'editor', 'observer']);
+      var uImg = requireAuthOrEditor(body.token, ['superadmin', 'editor', 'observer'], 'Plant_Journals', 'create');
       var uploaded = uploadBase64ImageToDrive(body.fileName, body.mimeType, body.base64Data, uImg.username);
       return jsonResponse({ ok: true, data: uploaded, message: 'Gambar berhasil diunggah ke Google Drive.' });
     }
@@ -269,6 +276,66 @@ function verifyToken(token) {
     throw new Error('Sesi Anda telah kedaluwarsa. Silakan login kembali.');
   }
   return payload;
+}
+
+function getEditorAccessCode() {
+  // Prioritaskan pengaturan di sheet Settings (key: editor_access_code) agar admin bisa mengubahnya dinamis
+  try {
+    var settingsRows = readAllRows('Settings');
+    for (var i = 0; i < settingsRows.length; i++) {
+      if (settingsRows[i].setting_key === 'editor_access_code' && String(settingsRows[i].setting_value || '').trim()) {
+        return String(settingsRows[i].setting_value).trim();
+      }
+    }
+  } catch (e) {}
+  var props = PropertiesService.getScriptProperties();
+  var code = props.getProperty(EDITOR_CODE_PROP);
+  if (!code) {
+    code = 'RACKETROOT2026';
+    props.setProperty(EDITOR_CODE_PROP, code);
+  }
+  return code;
+}
+
+function handleVerifyAccessCode(inputCode) {
+  if (!inputCode || !String(inputCode).trim()) {
+    return { ok: false, error: 'Kode akses wajib diisi.' };
+  }
+  var expected = getEditorAccessCode();
+  if (String(inputCode).trim() !== expected) {
+    return { ok: false, error: 'Kode akses tidak valid. Silakan periksa kembali.' };
+  }
+  var ttlMs = 6 * 60 * 60 * 1000; // 6 jam
+  var editorToken = signToken({
+    scope: 'public_editor',
+    userId: 'EDITOR-CODE',
+    username: 'tim-editor',
+    role: 'editor',
+    exp: Date.now() + ttlMs
+  });
+  return {
+    ok: true,
+    token: editorToken,
+    message: 'Mode Editor aktif! Anda dapat menambah, mengedit, dan menghapus jurnal serta jadwal.'
+  };
+}
+
+function requireAuthOrEditor(token, allowedRoles, entityName, op) {
+  var payload = verifyToken(token);
+  if (payload && payload.scope === 'public_editor') {
+    if (entityName !== 'Plant_Journals' && entityName !== 'Plant_Schedules') {
+      throw new Error('Kode akses editor hanya berlaku untuk Jurnal Pertumbuhan dan Jadwal Piket.');
+    }
+    return {
+      userId: 'EDITOR-CODE',
+      username: 'tim-editor',
+      fullName: 'Tim Editor Ekskul',
+      role: 'editor'
+    };
+  }
+  var user = requireAuth(token, allowedRoles);
+  enforceWritePermission(user.role, entityName, op);
+  return user;
 }
 
 function requireAuth(token, allowedRoles) {
@@ -411,7 +478,7 @@ function getSpreadsheet() {
     props.setProperty(SPREADSHEET_ID_PROP, active.getId());
     return active;
   }
-  throw new Error('Spreadsheet belum terhubung. Jalankan fungsi setupGreenpediaDatabase() terlebih dahulu.');
+  throw new Error('Spreadsheet belum terhubung. Jalankan fungsi setupRacketrootDatabase() terlebih dahulu.');
 }
 
 function validateEntityName(entity) {
@@ -450,7 +517,7 @@ function readAllRows(sheetName) {
 
 function getPublishedRows(sheetName) {
   var rows = readAllRows(sheetName);
-  if (sheetName === 'Settings') return rows;
+  if (sheetName === 'Settings' || sheetName === 'Plant_Journals') return rows;
   return rows.filter(function (item) {
     return String(item.status || '').toLowerCase() === 'published';
   });
@@ -465,11 +532,14 @@ function getPublicBootstrapData() {
   var infographics = getPublishedRows('Infographics');
   var videos = getPublishedRows('Videos');
   var gallery = getPublishedRows('Gallery');
+  var journals = readAllRows('Plant_Journals');
+  var schedules = getPublishedRows('Plant_Schedules');
   var references = getPublishedRows('References');
   var settingsRows = readAllRows('Settings');
 
   var settingsMap = {};
   settingsRows.forEach(function (s) {
+    if (s.setting_key === 'editor_access_code') return; // Jangan bocorkan kode akses ke publik
     settingsMap[s.setting_key] = s.setting_value;
   });
 
@@ -482,6 +552,8 @@ function getPublicBootstrapData() {
     infographics: infographics,
     videos: videos,
     gallery: gallery,
+    journals: journals,
+    schedules: schedules,
     references: references,
     settings: settingsMap
   };
@@ -523,6 +595,7 @@ function getAdminBootstrapData(role) {
     Videos: readAllRows('Videos'),
     Gallery: readAllRows('Gallery'),
     Plant_Journals: readAllRows('Plant_Journals'),
+    Plant_Schedules: readAllRows('Plant_Schedules'),
     References: readAllRows('References'),
     Settings: readAllRows('Settings')
   };
@@ -718,9 +791,9 @@ function uploadBase64ImageToDrive(fileName, mimeType, base64Data, username) {
   if (decoded.length > 3.5 * 1024 * 1024) {
     throw new Error('Ukuran gambar melebihi batas 3 MB.');
   }
-  var safeName = (fileName || 'greenpedia-img').replace(/[^a-zA-Z0-9._-]/g, '_');
+  var safeName = (fileName || 'racketroot-img').replace(/[^a-zA-Z0-9._-]/g, '_');
   var blob = Utilities.newBlob(decoded, mimeType, Date.now() + '_' + (username || 'admin') + '_' + safeName);
-  var folder = getOrCreateFolder(DRIVE_FOLDER_PROP, 'GREENPEDIA_Media');
+  var folder = getOrCreateFolder(DRIVE_FOLDER_PROP, 'RACKETROOT_Media');
   var file = folder.createFile(blob);
   file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
 
@@ -734,9 +807,9 @@ function uploadBase64ImageToDrive(fileName, mimeType, base64Data, username) {
 
 function createSpreadsheetBackup(username) {
   var ss = getSpreadsheet();
-  var folder = getOrCreateFolder(BACKUP_FOLDER_PROP, 'GREENPEDIA_Backups');
+  var folder = getOrCreateFolder(BACKUP_FOLDER_PROP, 'RACKETROOT_Backups');
   var stamp = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyyMMdd_HHmmss');
-  var copyFile = DriveApp.getFileById(ss.getId()).makeCopy('GREENPEDIA_Backup_' + stamp + '_by_' + username, folder);
+  var copyFile = DriveApp.getFileById(ss.getId()).makeCopy('RACKETROOT_Backup_' + stamp + '_by_' + username, folder);
   return {
     backupId: copyFile.getId(),
     backupName: copyFile.getName(),
@@ -774,7 +847,7 @@ function generatePrefixId(sheetName) {
   var prefixMap = {
     Plants: 'PLT', Categories: 'CAT', Classifications: 'CLS',
     Cultivation_Guides: 'GDE', Articles: 'ART', Infographics: 'INF',
-    Videos: 'VID', Gallery: 'GAL', Plant_Journals: 'JRN',
+    Videos: 'VID', Gallery: 'GAL', Plant_Journals: 'JRN', Plant_Schedules: 'SCH',
     Admin_Users: 'USR', References: 'REF', Settings: 'SET'
   };
   var p = prefixMap[sheetName] || 'DAT';
@@ -804,15 +877,15 @@ function nowIso() {
 // SETUP DATABASE AWAL & SEED DATA STROBERI (JALANKAN SEKALI DI EDITOR GAS)
 // ============================================================================
 
-function setupGreenpediaDatabase() {
+function setupRacketrootDatabase() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   if (!ss) {
-    ss = SpreadsheetApp.create('GREENPEDIA_Database');
+    ss = SpreadsheetApp.create('RACKETROOT_Database');
   }
   PropertiesService.getScriptProperties().setProperty(SPREADSHEET_ID_PROP, ss.getId());
   getAppSecret();
-  getOrCreateFolder(DRIVE_FOLDER_PROP, 'GREENPEDIA_Media');
-  getOrCreateFolder(BACKUP_FOLDER_PROP, 'GREENPEDIA_Backups');
+  getOrCreateFolder(DRIVE_FOLDER_PROP, 'RACKETROOT_Media');
+  getOrCreateFolder(BACKUP_FOLDER_PROP, 'RACKETROOT_Backups');
 
   Object.keys(SHEETS_SCHEMA).forEach(function (sheetName) {
     var sheet = ss.getSheetByName(sheetName);
@@ -835,7 +908,8 @@ function setupGreenpediaDatabase() {
 
   seedInitialAdminUser();
   seedStrawberryData();
-  Logger.log('Setup GREENPEDIA selesai. Spreadsheet ID: ' + ss.getId());
+  seedInitialScheduleData();
+  Logger.log('Setup RACKETROOT selesai. Spreadsheet ID: ' + ss.getId());
 }
 
 function seedInitialAdminUser() {
@@ -843,14 +917,14 @@ function seedInitialAdminUser() {
   if (existing.length > 0) return;
 
   var salt = Utilities.getUuid().slice(0, 12);
-  var defaultPass = 'Greenpedia@2026!';
+  var defaultPass = 'Racketroot@2026!';
   var hash = sha256Hex(salt + ':' + defaultPass);
   var now = nowIso();
 
   var ss = getSpreadsheet();
   var sheet = ss.getSheetByName('Admin_Users');
   sheet.appendRow([
-    'USR-ADMIN001', 'admin', 'Administrator Greenpedia', 'admin@greenpedia.sch.id',
+    'USR-ADMIN001', 'admin', 'Administrator Racketroot', 'admin@racketroot.sch.id',
     'superadmin', salt, hash, 'true', '', now, now
   ]);
   Logger.log('Akun admin awal dibuat -> username: admin | password sementara: ' + defaultPass + ' (SEGERA GANTI SETELAH LOGIN!)');
@@ -950,7 +1024,7 @@ function seedStrawberryData() {
     'Mengupas perbedaan antara buah berry sejati dan buah agregat semu pada tanaman stroberi berdasarkan struktur bunga.',
     'Dalam kehidupan sehari-hari, kita menyebut stroberi sebagai buah berry. Namun dalam ilmu botani, buah berry sejati (true berry) berkembang dari satu bakal buah (ovarium) tunggal dengan banyak biji di dalam daging buahnya—contohnya tomat, anggur, dan pisang.\n\nSebaliknya, bunga stroberi memiliki banyak putik terpisah pada satu dasar bunga (reseptakel). Bagian merah manis yang kita makan sebenarnya adalah reseptakel yang membesar, sedangkan buah sejatinya adalah titik-titik kecil keras bernama achene yang menempel di permukaan luar. Oleh karena itu, secara ilmiah stroberi diklasifikasikan sebagai buah agregat semu (aggregate accessory fruit).',
     'https://images.unsplash.com/photo-1518635017498-87f514b751ba?auto=format&fit=crop&w=900&q=80',
-    'Tim Edukasi Botani Greenpedia',
+    'Tim Edukasi Botani Racketroot',
     '2026-10-15',
     'Published', now, now
   ]);
@@ -963,7 +1037,7 @@ function seedStrawberryData() {
     'Bagaimana sensor kelembapan, fertigasi tetes otomatis, dan kecerdasan artifisial meningkatkan produktivitas stroberi.',
     'Budidaya stroberi sangat sensitif terhadap fluktuasi suhu dan kelembapan media tanam. Di era Pertanian 4.0, petani modern dan laboratorium sekolah memanfaatkan mikrokontroler serta sensor kelembapan tanah (soil moisture sensor) untuk mengatur irigasi tetes secara otomatis.\n\nSelain itu, teknologi Kecerdasan Artifisial (AI) berbasis computer vision kini digunakan untuk mendeteksi tingkat kematangan buah stroberi dan gejala awal serangan penyakit bercak daun secara real-time melalui kamera.',
     'https://images.unsplash.com/photo-1595855759920-86582396756a?auto=format&fit=crop&w=900&q=80',
-    'Tim KKA SMA Greenpedia',
+    'Tim KKA SMA Racketroot',
     '2026-11-02',
     'Published', now, now
   ]);
@@ -975,7 +1049,7 @@ function seedStrawberryData() {
     'Morfologi Tumbuhan',
     'Diagram bagian-bagian utama tanaman stroberi mulai dari akar serabut, crown, stolon, daun trifoliate, bunga sempurna, hingga buah semu (achene).',
     'assets/img/infografis-stroberi.svg',
-    'Ilustrasi Edukasi GREENPEDIA',
+    'Ilustrasi Edukasi RACKETROOT',
     'Published', now, now
   ]);
 
@@ -1030,12 +1104,103 @@ function seedStrawberryData() {
 
   // Settings
   var defaultSettings = [
-    ['SET-01', 'site_title', 'GREENPEDIA', 'Judul utama aplikasi'],
+    ['SET-01', 'site_title', 'RACKETROOT', 'Judul utama aplikasi'],
     ['SET-02', 'site_subtitle', 'Ensiklopedia Digital Tanaman & Jurnal Pertumbuhan', 'Subjudul aplikasi'],
     ['SET-03', 'institution_name', 'Program Pendidikan Koding & Kecerdasan Artifisial (KKA) Jenjang SMA', 'Nama institusi pengembang'],
-    ['SET-04', 'about_purpose', 'GREENPEDIA dikembangkan sebagai media pembelajaran interaktif berbasis web untuk menjembatani literasi sains biologi/botani dengan teknologi informasi dan kecerdasan artifisial bagi peserta didik SMA.', 'Tujuan pengembangan aplikasi']
+    ['SET-04', 'about_purpose', 'RACKETROOT dikembangkan sebagai media pembelajaran interaktif berbasis web untuk menjembatani literasi sains biologi/botani dengan teknologi informasi dan kecerdasan artifisial bagi peserta didik SMA.', 'Tujuan pengembangan aplikasi'],
+    ['SET-05', 'editor_access_code', 'RACKETROOT2026', 'Kode akses untuk mengaktifkan mode tambah/edit/hapus Jurnal & Jadwal di halaman publik']
   ];
   defaultSettings.forEach(function (s) {
     ss.getSheetByName('Settings').appendRow([s[0], s[1], s[2], s[3], now]);
+  });
+}
+
+function seedInitialScheduleData() {
+  var existing = readAllRows('Plant_Schedules');
+  if (existing.length > 0) return;
+
+  var ss = getSpreadsheet();
+  var sheet = ss.getSheetByName('Plant_Schedules');
+  if (!sheet) return;
+  var now = nowIso();
+
+  var week1 = [
+    {
+      id: 'SCH-W1-01',
+      week_label: 'Minggu Pertama',
+      day_name: 'Senin',
+      day_order: 1,
+      members: [
+        { name: 'Sri Mulyani', kelas: 'X-E7' },
+        { name: 'Cantika Syahrani', kelas: 'XI-F6' },
+        { name: 'Muhammad Al Arkan', kelas: 'X-E2' },
+        { name: 'Muhammad Razky Fathian A', kelas: 'X-E3' }
+      ],
+      tasks: 'Penyiraman pagi/sore, cek kelembapan media tanam, bersihkan gulma ringan',
+      notes: 'Pastikan drainase pot tidak tersumbat'
+    },
+    {
+      id: 'SCH-W1-02',
+      week_label: 'Minggu Pertama',
+      day_name: 'Selasa',
+      day_order: 2,
+      members: [
+        { name: 'Nabilah Ainun Mahya', kelas: 'XI-F8' },
+        { name: 'Risqia Azkiani F', kelas: 'XI. F10' },
+        { name: 'Muhammad Kaka Adriansyah', kelas: 'X-E2' },
+        { name: 'Nauval Fatthan Ramdani', kelas: 'XI-F11' }
+      ],
+      tasks: 'Penyiraman rutin, pemeriksaan daun tua/kering, cek hama bawah daun',
+      notes: 'Catat perubahan tinggi atau jumlah daun baru di Jurnal'
+    },
+    {
+      id: 'SCH-W1-03',
+      week_label: 'Minggu Pertama',
+      day_name: 'Rabu',
+      day_order: 3,
+      members: [
+        { name: 'Alis Nur Aprilianti', kelas: 'XI.F-6' },
+        { name: 'Khansa Nurhalisa', kelas: 'XI-F8' },
+        { name: 'Berliana Novianty Hidayat', kelas: 'X. E12' },
+        { name: 'Ilza Mudia Azizah', kelas: 'X.E5' }
+      ],
+      tasks: 'Penyiraman, penggemburan ringan media permukaan, potong sulur/stolon berlebih',
+      notes: 'Dokumentasikan foto perkembangan mingguan'
+    },
+    {
+      id: 'SCH-W1-04',
+      week_label: 'Minggu Pertama',
+      day_name: 'Kamis',
+      day_order: 4,
+      members: [
+        { name: 'Fitriany Rachma Salsabila', kelas: 'X.E 1' },
+        { name: 'Irhab Labib Muktabar', kelas: 'X.E7' },
+        { name: 'Halwa Aulia G', kelas: 'XI. F9' },
+        { name: 'Hasya Almira G', kelas: 'XI. F10' }
+      ],
+      tasks: 'Penyiraman, pemupukan organik cair/NPK sesuai dosis, cek kondisi bunga/buah',
+      notes: 'Hindari menyiram langsung ke mahkota bunga'
+    },
+    {
+      id: 'SCH-W1-05',
+      week_label: 'Minggu Pertama',
+      day_name: 'Jumat',
+      day_order: 5,
+      members: [
+        { name: 'Ghina Chairunnisa Muliyani', kelas: 'X.E10' },
+        { name: 'Faris Luqmanul Hakim', kelas: 'XI-F3' },
+        { name: 'Pieter Ranulian', kelas: 'X-E12' },
+        { name: 'Nazwa Aurelia', kelas: 'X-E10' }
+      ],
+      tasks: 'Penyiraman, bersih-bersih area taman ekskul bulutangkis, rekap jurnal akhir pekan',
+      notes: 'Pastikan peralatan kebun tersimpan rapi kembali'
+    }
+  ];
+
+  week1.forEach(function (d) {
+    sheet.appendRow([
+      d.id, d.week_label, d.day_name, d.day_order,
+      JSON.stringify(d.members), d.tasks, d.notes, 'Published', now, now
+    ]);
   });
 }

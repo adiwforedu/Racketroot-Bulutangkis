@@ -1,4 +1,4 @@
-﻿/**
+/**
  * RACKETROOT - Data Awal Ilmiah Tanaman Stroberi (Fragaria × ananassa)
  * Digunakan sebagai fallback publik read-only apabila API_URL Google Apps Script
  * belum dikonfigurasi. Ketika API_URL aktif, seluruh data diambil langsung dari Google Sheets.
@@ -163,5 +163,132 @@ window.RACKETROOT_SEED = {
     { id: 'REF-STR01', plant_id: 'PLT-STROBERI01', title: 'Strawberry: Botany, Production and Uses', authors: 'Hancock, J. F.', year: '2020', publisher_journal: 'CABI Publishing', url_doi: 'https://www.cabi.org', ref_type: 'Buku Ilmiah', status: 'Published' },
     { id: 'REF-STR02', plant_id: 'PLT-STROBERI01', title: 'USDA FoodData Central: Strawberries, raw (Nutritional Profile)', authors: 'U.S. Department of Agriculture (USDA)', year: '2024', publisher_journal: 'Agricultural Research Service', url_doi: 'https://fdc.nal.usda.gov', ref_type: 'Database Nutrisi', status: 'Published' },
     { id: 'REF-STR03', plant_id: 'PLT-STROBERI01', title: 'Budidaya Tanaman Stroberi di Dataran Tinggi Tropis Indonesia', authors: 'Balai Penelitian Tanaman Jeruk dan Buah Subtropika (Balitjestro)', year: '2021', publisher_journal: 'Kementerian Pertanian RI', url_doi: 'https://pertanian.go.id', ref_type: 'Pedoman Teknis', status: 'Published' }
+  ],
+  journals: [
+    {
+      id: 'JRN-STR01',
+      plant_id: 'PLT-STROBERI01',
+      plant_name: 'Stroberi',
+      plant_code: 'STR-01',
+      planting_date: '2026-10-01',
+      observation_date: '2026-10-15',
+      plant_age_days: 14,
+      plant_condition: 'Sehat',
+      height_cm: 11.5,
+      leaf_count: 5,
+      stem_leaf_condition: 'Batang kokoh, daun trifoliate hijau cerah',
+      flower_fruit_condition: 'Belum berbunga (fase vegetatif awal)',
+      media_condition: 'Gembur, lembap merata',
+      watering_status: '2x sehari (pagi & sore)',
+      fertilizing_status: 'POC 5 ml/L',
+      care_actions: 'Penyiangan gulma ringan di sekitar polybag',
+      pest_disease: '',
+      issues_found: '',
+      handling_actions: '',
+      progress_notes: 'Pertumbuhan akar dan daun baru berjalan sangat baik setelah adaptasi tanam.',
+      photo_url: 'https://images.unsplash.com/photo-1518635017498-87f514b751ba?auto=format&fit=crop&w=600&q=80',
+      observer_name: 'Tim Ekskul Bulutangkis'
+    },
+    {
+      id: 'JRN-STR02',
+      plant_id: 'PLT-STROBERI01',
+      plant_name: 'Stroberi',
+      plant_code: 'STR-01',
+      planting_date: '2026-10-01',
+      observation_date: '2026-11-01',
+      plant_age_days: 31,
+      plant_condition: 'Sangat Sehat',
+      height_cm: 16.8,
+      leaf_count: 9,
+      stem_leaf_condition: 'Rumpun melebar, mulai muncul 1 sulur stolon',
+      flower_fruit_condition: 'Mulai muncul bakal kuncup bunga pertama',
+      media_condition: 'Gembur, pH 6.1',
+      watering_status: '1-2x sehari',
+      fertilizing_status: 'NPK 16-16-16 dosis rendah',
+      care_actions: 'Pemangkasan 1 daun tua di bagian bawah',
+      pest_disease: '',
+      issues_found: '',
+      handling_actions: '',
+      progress_notes: 'Tanaman memasuki fase generatif awal dengan kondisi daun lebat dan sehat.',
+      photo_url: 'https://images.unsplash.com/photo-1464965911861-746a04b4bca6?auto=format&fit=crop&w=600&q=80',
+      observer_name: 'Tim Ekskul Bulutangkis'
+    }
+  ],
+  schedules: [
+    {
+      id: 'SCH-W1-01',
+      week_label: 'Minggu Pertama',
+      day_name: 'Senin',
+      day_order: 1,
+      members_json: JSON.stringify([
+        { name: 'Sri mulyani', kelas: 'X-E7' },
+        { name: 'Cantika syahrani', kelas: 'XI-F6' },
+        { name: 'Muhammad Al Arkan', kelas: 'X-E2' },
+        { name: 'Muhammad razky fathian a', kelas: 'X-E3' }
+      ]),
+      tasks: 'Penyiraman pagi/sore, cek kelembapan media tanam, bersihkan gulma ringan',
+      notes: 'Pastikan drainase pot tidak tersumbat',
+      status: 'Published'
+    },
+    {
+      id: 'SCH-W1-02',
+      week_label: 'Minggu Pertama',
+      day_name: 'Selasa',
+      day_order: 2,
+      members_json: JSON.stringify([
+        { name: 'Nabilah ainun mahya', kelas: 'XI-F8' },
+        { name: 'Risqia Azkiani F', kelas: 'XI. F10' },
+        { name: 'Muhammad kaka adriansyah', kelas: 'X-E2' },
+        { name: 'Nauval Fatthan Ramdani', kelas: 'XI-F11' }
+      ]),
+      tasks: 'Penyiraman rutin, pemeriksaan daun tua/kering, cek hama bawah daun',
+      notes: 'Catat perubahan tinggi atau jumlah daun baru di Jurnal',
+      status: 'Published'
+    },
+    {
+      id: 'SCH-W1-03',
+      week_label: 'Minggu Pertama',
+      day_name: 'Rabu',
+      day_order: 3,
+      members_json: JSON.stringify([
+        { name: 'Alis Nur Aprilianti', kelas: 'XI.F-6' },
+        { name: 'Khansa nurhalisa', kelas: 'XI-F8' },
+        { name: 'Berliana Novianty Hidayat', kelas: 'X. E12' },
+        { name: 'ilza mudia azizah', kelas: 'X.E5' }
+      ]),
+      tasks: 'Penyiraman, penggemburan ringan media permukaan, potong sulur/stolon berlebih',
+      notes: 'Dokumentasikan foto perkembangan mingguan',
+      status: 'Published'
+    },
+    {
+      id: 'SCH-W1-04',
+      week_label: 'Minggu Pertama',
+      day_name: 'Kamis',
+      day_order: 4,
+      members_json: JSON.stringify([
+        { name: 'Fitriany Rachma Salsabila', kelas: 'X.E 1' },
+        { name: 'Irhab labib muktabar', kelas: 'X.E7' },
+        { name: 'Halwa Aulia G', kelas: 'XI. F9' },
+        { name: 'Hasya Almira G', kelas: 'XI. F10' }
+      ]),
+      tasks: 'Penyiraman, pemupukan organik cair/NPK sesuai dosis, cek kondisi bunga/buah',
+      notes: 'Hindari menyiram langsung ke mahkota bunga',
+      status: 'Published'
+    },
+    {
+      id: 'SCH-W1-05',
+      week_label: 'Minggu Pertama',
+      day_name: 'Jumat',
+      day_order: 5,
+      members_json: JSON.stringify([
+        { name: 'Ghina Chairunnisa Muliyani', kelas: 'X.E10' },
+        { name: 'Faris luqmanul hakim', kelas: 'XI-F3' },
+        { name: 'Pieter ranulian', kelas: 'X-E12' },
+        { name: 'Nazwa aurelia', kelas: 'X-E10' }
+      ]),
+      tasks: 'Penyiraman, bersih-bersih area taman ekskul bulutangkis, rekap jurnal akhir pekan',
+      notes: 'Pastikan peralatan kebun tersimpan rapi kembali',
+      status: 'Published'
+    }
   ]
 };

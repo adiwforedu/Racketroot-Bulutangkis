@@ -1,4 +1,4 @@
-﻿/**
+/**
  * RACKETROOT - Aplikasi Publik (SPA Hash Router & Renderer Dinamis)
  */
 (function () {
@@ -17,7 +17,8 @@
     mediaTab: 'infografis',
     mediaPlantId: '',
     articleSearch: '',
-    articleTag: ''
+    articleTag: '',
+    scheduleWeek: ''
   };
 
   const appRoot = document.getElementById('appRoot');
@@ -43,6 +44,8 @@
     { id: 'ensiklopedia', label: 'Ensiklopedia Tanaman', icon: '🪴', target: 'ensiklopedia', group: '' },
     { id: 'budidaya', label: 'Panduan Budidaya', icon: '📋', target: 'budidaya', group: '' },
     { id: 'multimedia', label: 'Galeri Multimedia', icon: '🎬', target: 'multimedia', group: '' },
+    { id: 'jurnal', label: 'Jurnal Pertumbuhan', icon: '📓', target: 'jurnal', group: '' },
+    { id: 'jadwal', label: 'Jadwal Piket Ekskul', icon: '🏸', target: 'jadwal', group: '' },
     { id: 'artikel', label: 'Artikel & Info', icon: '📰', target: 'artikel', group: 'PENGETAHUAN' },
     { id: 'tentang', label: 'Tentang Aplikasi', icon: 'ℹ️', target: 'tentang', group: 'PENGETAHUAN' }
   ];
@@ -85,7 +88,16 @@
     if (s.nav_menus) {
       try {
         const parsed = JSON.parse(s.nav_menus);
-        if (Array.isArray(parsed) && parsed.length > 0) menus = parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          menus = parsed.slice();
+          // Pastikan menu Jurnal & Jadwal Ekskul selalu tersedia di navigasi publik
+          if (!menus.some((m) => m.target === 'jurnal')) {
+            menus.splice(Math.min(4, menus.length), 0, { id: 'jurnal', label: 'Jurnal Pertumbuhan', icon: '📓', target: 'jurnal', group: '' });
+          }
+          if (!menus.some((m) => m.target === 'jadwal')) {
+            menus.splice(Math.min(5, menus.length), 0, { id: 'jadwal', label: 'Jadwal Piket Ekskul', icon: '🏸', target: 'jadwal', group: '' });
+          }
+        }
       } catch (e) {}
     }
 
@@ -153,7 +165,7 @@
       STATE.currentView = 'detail-tanaman';
       STATE.selectedPlantId = parts[1];
     } else {
-      STATE.currentView = ['beranda', 'ensiklopedia', 'budidaya', 'multimedia', 'artikel', 'tentang'].includes(view)
+      STATE.currentView = ['beranda', 'ensiklopedia', 'budidaya', 'multimedia', 'jurnal', 'jadwal', 'artikel', 'tentang'].includes(view)
         ? view
         : 'beranda';
     }
@@ -233,6 +245,14 @@
       case 'multimedia':
         updateTopbarHeader('Galeri Multimedia Pembelajaran', 'Infografis ilmiah, video grafis multi-platform, dan dokumentasi foto tanaman');
         renderMultimedia();
+        break;
+      case 'jurnal':
+        updateTopbarHeader('Jurnal Pertumbuhan Tanaman', 'Rekap pengamatan berkala, grafik perkembangan, dan dokumentasi foto tanaman');
+        renderJurnal();
+        break;
+      case 'jadwal':
+        updateTopbarHeader('Jadwal Piket Tanaman Ekskul Bulutangkis', 'Pembagian jadwal perawatan tanaman harian anggota ekstrakurikuler bulutangkis');
+        renderJadwal();
         break;
       case 'artikel':
         updateTopbarHeader('Artikel & Pengetahuan', 'Artikel edukasi, tips budidaya, fakta ilmiah, dan inovasi pertanian berbasis KKA');
@@ -794,6 +814,754 @@
     });
   }
 
+  // =========================================================================
+  // KODE AKSES EDITOR PUBLIK, JURNAL PERTUMBUHAN & JADWAL PIKET EKSKUL
+  // =========================================================================
+
+  function showPublicToast(msg, type = 'success') {
+    let box = document.getElementById('publicToastBox');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'publicToastBox';
+      box.className = 'toast-container';
+      document.body.appendChild(box);
+    }
+    const el = document.createElement('div');
+    el.className = 'toast ' + type;
+    el.textContent = msg;
+    box.appendChild(el);
+    setTimeout(() => el.remove(), 3800);
+  }
+
+  function isLocalFallbackMode() {
+    return !API.hasApiUrl() || STATE.source === 'local-seed' || STATE.source === 'local-seed-fallback';
+  }
+
+  function saveLocalEntityFallback(typeKey, list) {
+    try {
+      localStorage.setItem(typeKey, JSON.stringify(list));
+    } catch (e) {}
+  }
+
+  function applyLocalFallbackOverrides() {
+    if (!isLocalFallbackMode() || !STATE.data) return;
+    try {
+      const lj = localStorage.getItem('racketroot_local_journals');
+      if (lj) {
+        const parsed = JSON.parse(lj);
+        if (Array.isArray(parsed)) STATE.data.journals = parsed;
+      }
+      const ls = localStorage.getItem('racketroot_local_schedules');
+      if (ls) {
+        const parsedS = JSON.parse(ls);
+        if (Array.isArray(parsedS)) STATE.data.schedules = parsedS;
+      }
+    } catch (e) {}
+  }
+
+  function openPhotoModal(url, title) {
+    const clean = (API.normalizeImageUrl || API.sanitizeUrl)(url);
+    if (!clean) return;
+    openModal(title || 'Dokumentasi Foto', `
+      <div style="text-align:center">
+        <img src="${clean}" alt="${escapeHtml(title || 'Foto')}" style="max-width:100%;max-height:72vh;border-radius:14px;margin:0 auto;object-fit:contain;box-shadow:var(--shadow-sm)">
+      </div>
+    `);
+  }
+
+  function openAccessCodeModal(onSuccess) {
+    openModal('🔑 Aktivasi Mode Editor', `
+      <form id="accessCodeForm">
+        <p style="margin-top:0;color:var(--text-muted);font-size:0.92rem">
+          Masukkan <strong>Kode Akses Khusus</strong> untuk membuka fitur tambah, edit, unggah foto, dan hapus pada Jurnal Pertumbuhan &amp; Jadwal Piket.
+        </p>
+        <div style="margin-bottom:14px">
+          <label style="display:block;font-weight:700;font-size:0.86rem;margin-bottom:6px;color:var(--green-dark)">Kode Akses</label>
+          <div style="display:flex;gap:8px">
+            <input type="password" id="accessCodeInput" class="input-control" style="flex:1" placeholder="Masukkan kode akses..." required autocomplete="off">
+            <button type="button" id="toggleCodeVisBtn" class="btn btn-outline" style="padding:8px 12px;min-height:42px" title="Tampilkan/Sembunyikan">👁️</button>
+          </div>
+        </div>
+        <div id="accessCodeError" style="color:var(--berry-red);font-size:0.86rem;margin-bottom:12px" hidden></div>
+        <div style="display:flex;justify-content:flex-end;gap:10px">
+          <button type="button" id="cancelCodeBtn" class="btn btn-outline">Batal</button>
+          <button type="submit" id="verifyCodeBtn" class="btn btn-berry">🔓 Verifikasi &amp; Buka Akses</button>
+        </div>
+      </form>
+    `);
+
+    const inp = document.getElementById('accessCodeInput');
+    const errEl = document.getElementById('accessCodeError');
+    inp.focus();
+
+    document.getElementById('toggleCodeVisBtn').addEventListener('click', () => {
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+    });
+    document.getElementById('cancelCodeBtn').addEventListener('click', closeModal);
+
+    document.getElementById('accessCodeForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errEl.hidden = true;
+      const code = inp.value.trim();
+      const btn = document.getElementById('verifyCodeBtn');
+      btn.disabled = true;
+      btn.textContent = 'Memeriksa...';
+
+      try {
+        if (API.hasApiUrl() && !isLocalFallbackMode()) {
+          const res = await API.postRequest({ action: 'verifyAccessCode', accessCode: code });
+          API.setEditorToken(res.token);
+        } else {
+          const expected = (window.RACKETROOT_CONFIG && window.RACKETROOT_CONFIG.LOCAL_EDITOR_ACCESS_CODE) || 'RACKETROOT2026';
+          if (code !== expected) {
+            throw new Error('Kode akses tidak sesuai.');
+          }
+          API.setEditorToken('LOCAL_EDITOR_ACTIVE');
+        }
+        closeModal();
+        showPublicToast('Mode Editor aktif! Anda dapat menambah, mengedit, dan menghapus data.');
+        if (onSuccess) onSuccess();
+      } catch (err) {
+        errEl.textContent = err.message || 'Kode akses tidak valid.';
+        errEl.hidden = false;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🔓 Verifikasi & Buka Akses';
+      }
+    });
+  }
+
+  function compressImageFile(file, maxDim = 900, quality = 0.78) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => resolve(reader.result);
+        img.onload = () => {
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // 5B. JURNAL PERTUMBUHAN (PUBLIK + MODE EDITOR)
+  function renderJurnal() {
+    if (!window.RacketrootJournal) {
+      appRoot.innerHTML = '<div class="info-panel">Modul Jurnal belum dimuat.</div>';
+      return;
+    }
+    window.RacketrootJournal.render(appRoot, STATE.data, {
+      isPublicMode: true,
+      canEdit: API.isEditorUnlocked(),
+      onUnlockRequest: () => openAccessCodeModal(() => renderJurnal()),
+      onLockRequest: () => {
+        API.clearEditorToken();
+        showPublicToast('Mode Editor dikunci kembali. Tampilan kembali ke Mode Publik.', 'info');
+        renderJurnal();
+      },
+      onOpenPhoto: (url, title) => openPhotoModal(url, title),
+      openCreateJournal: (plants) => openJournalFormModal(null, plants),
+      openEditJournal: (rec, plants) => openJournalFormModal(rec, plants),
+      deleteJournal: (id) => handleDeleteJournal(id)
+    });
+  }
+
+  function openJournalFormModal(existingRec, plants) {
+    const isEdit = Boolean(existingRec);
+    const r = existingRec || {};
+    const normalizeImg = API.normalizeImageUrl || API.sanitizeUrl;
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const plantOpts = (plants || STATE.data.plants || []);
+    const defaultPlant = plantOpts[0] || {};
+    const previewInit = normalizeImg(r.photo_url || '');
+
+    openModal(isEdit ? 'Edit Catatan Jurnal' : 'Catat Jurnal Pertumbuhan Baru', `
+      <form id="publicJournalForm">
+        <div class="public-form-grid">
+          <div class="form-group">
+            <label>Tanggal Pengamatan *</label>
+            <input type="date" name="observation_date" class="input-control" value="${escapeHtml(r.observation_date || todayStr)}" required>
+          </div>
+          <div class="form-group">
+            <label>Tanggal Tanam (hitung umur otomatis)</label>
+            <input type="date" name="planting_date" class="input-control" value="${escapeHtml(r.planting_date || defaultPlant.planting_date_default || '')}">
+          </div>
+          <div class="form-group">
+            <label>Referensi Tanaman</label>
+            <select name="plant_id" id="pjPlantId" class="input-control">
+              <option value="">-- Pilih Tanaman --</option>
+              ${plantOpts.map((p) => `<option value="${escapeHtml(p.id)}" data-pname="${escapeHtml(p.local_name)}" ${(r.plant_id || defaultPlant.id) === p.id ? 'selected' : ''}>${escapeHtml(p.local_name)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Nama Tanaman *</label>
+            <input type="text" name="plant_name" id="pjPlantName" class="input-control" value="${escapeHtml(r.plant_name || defaultPlant.local_name || 'Stroberi')}" required>
+          </div>
+          <div class="form-group">
+            <label>Kode / Nomor Tanaman *</label>
+            <input type="text" name="plant_code" class="input-control" placeholder="mis. STR-01" value="${escapeHtml(r.plant_code || 'STR-01')}" required>
+          </div>
+          <div class="form-group">
+            <label>Kondisi Umum Tanaman</label>
+            <select name="plant_condition" class="input-control">
+              ${['Sangat Sehat', 'Sehat', 'Cukup Baik', 'Kurang Sehat', 'Sakit / Kritis'].map((opt) =>
+                `<option value="${opt}" ${(r.plant_condition || 'Sehat') === opt ? 'selected' : ''}>${opt}</option>`
+              ).join('')}
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Tinggi Tanaman (cm) *</label>
+            <input type="number" step="any" min="0" name="height_cm" class="input-control" value="${escapeHtml(r.height_cm !== undefined ? r.height_cm : '')}" required>
+          </div>
+          <div class="form-group">
+            <label>Jumlah Daun (helai) *</label>
+            <input type="number" step="1" min="0" name="leaf_count" class="input-control" value="${escapeHtml(r.leaf_count !== undefined ? r.leaf_count : '')}" required>
+          </div>
+          <div class="form-group">
+            <label>Penyiraman</label>
+            <input type="text" name="watering_status" class="input-control" placeholder="mis. 2x sehari" value="${escapeHtml(r.watering_status || '')}">
+          </div>
+          <div class="form-group">
+            <label>Pemupukan</label>
+            <input type="text" name="fertilizing_status" class="input-control" placeholder="mis. POC 5 ml/L" value="${escapeHtml(r.fertilizing_status || '')}">
+          </div>
+          <div class="form-group">
+            <label>Kondisi Media Tanam</label>
+            <input type="text" name="media_condition" class="input-control" placeholder="mis. Gembur, lembap" value="${escapeHtml(r.media_condition || '')}">
+          </div>
+          <div class="form-group">
+            <label>Nama Pengamat</label>
+            <input type="text" name="observer_name" class="input-control" placeholder="Nama siswa / tim" value="${escapeHtml(r.observer_name || '')}">
+          </div>
+          <div class="form-group full">
+            <label>Tindakan Perawatan</label>
+            <input type="text" name="care_actions" class="input-control" placeholder="Penyiangan gulma, pemangkasan daun tua..." value="${escapeHtml(r.care_actions || '')}">
+          </div>
+          <div class="form-group">
+            <label>Gangguan Hama / Penyakit</label>
+            <input type="text" name="pest_disease" class="input-control" value="${escapeHtml(r.pest_disease || '')}">
+          </div>
+          <div class="form-group">
+            <label>Tindakan Penanganan</label>
+            <input type="text" name="handling_actions" class="input-control" value="${escapeHtml(r.handling_actions || '')}">
+          </div>
+          <div class="form-group full">
+            <label>Catatan Perkembangan</label>
+            <textarea name="progress_notes" class="input-control" rows="3">${escapeHtml(r.progress_notes || '')}</textarea>
+          </div>
+          <div class="form-group full">
+            <label>Dokumentasi Foto (URL / Link Google Drive / Upload Langsung)</label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <input type="text" name="photo_url" id="pjPhotoUrl" class="input-control" style="flex:1;min-width:180px" placeholder="Tempel URL gambar / link Google Drive..." value="${escapeHtml(r.photo_url || '')}">
+              <label class="btn btn-outline" style="padding:8px 14px;min-height:42px;cursor:pointer">
+                📤 Upload Foto
+                <input type="file" accept="image/*" id="pjPhotoFile" style="display:none">
+              </label>
+            </div>
+            <div id="pjPhotoPreviewWrap" style="margin-top:10px" ${previewInit ? '' : 'hidden'}>
+              <img id="pjPhotoPreviewImg" src="${escapeHtml(previewInit)}" alt="Pratinjau Foto" style="max-height:160px;border-radius:12px;border:1px solid var(--border-color);object-fit:cover">
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px">
+          <button type="button" id="pjCancelBtn" class="btn btn-outline">Batal</button>
+          <button type="submit" id="pjSaveBtn" class="btn btn-berry">💾 Simpan Jurnal</button>
+        </div>
+      </form>
+    `);
+
+    const plantSelect = document.getElementById('pjPlantId');
+    const plantNameInp = document.getElementById('pjPlantName');
+    const photoUrlInp = document.getElementById('pjPhotoUrl');
+    const photoFileInp = document.getElementById('pjPhotoFile');
+    const previewWrap = document.getElementById('pjPhotoPreviewWrap');
+    const previewImg = document.getElementById('pjPhotoPreviewImg');
+
+    plantSelect.addEventListener('change', () => {
+      const opt = plantSelect.options[plantSelect.selectedIndex];
+      if (opt && opt.dataset.pname) plantNameInp.value = opt.dataset.pname;
+    });
+
+    function updatePreview(val) {
+      const norm = normalizeImg(val);
+      if (norm) {
+        previewImg.src = norm;
+        previewWrap.hidden = false;
+      } else {
+        previewWrap.hidden = true;
+      }
+    }
+
+    photoUrlInp.addEventListener('input', () => updatePreview(photoUrlInp.value));
+
+    photoFileInp.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (file.size > (window.RACKETROOT_CONFIG.MAX_IMAGE_SIZE_BYTES || 3145728)) {
+        showPublicToast('Ukuran gambar maksimal 3 MB.', 'error');
+        return;
+      }
+
+      try {
+        if (API.hasApiUrl() && !isLocalFallbackMode()) {
+          showPublicToast('Mengunggah foto ke Google Drive...', 'info');
+          const reader = new FileReader();
+          reader.onload = async () => {
+            try {
+              const up = await API.postRequest({
+                action: 'uploadImage',
+                token: API.getActiveWriteToken(),
+                fileName: file.name,
+                mimeType: file.type,
+                base64Data: reader.result
+              });
+              photoUrlInp.value = up.data.url;
+              updatePreview(up.data.url);
+              showPublicToast('Foto berhasil diunggah ke Google Drive!');
+            } catch (err) {
+              showPublicToast(err.message, 'error');
+            }
+          };
+          reader.readAsDataURL(file);
+        } else {
+          const dataUrl = await compressImageFile(file);
+          photoUrlInp.value = dataUrl;
+          updatePreview(dataUrl);
+          showPublicToast('Foto siap disimpan di rekap jurnal!');
+        }
+      } catch (err) {
+        showPublicToast(err.message, 'error');
+      }
+    });
+
+    document.getElementById('pjCancelBtn').addEventListener('click', closeModal);
+
+    document.getElementById('publicJournalForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const saveBtn = document.getElementById('pjSaveBtn');
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Menyimpan...';
+
+      const payload = {};
+      new FormData(e.target).forEach((v, k) => { payload[k] = v; });
+      if (payload.photo_url) {
+        payload.photo_url = normalizeImg(payload.photo_url) || payload.photo_url;
+      }
+      if (payload.planting_date && payload.observation_date) {
+        payload.plant_age_days = window.RacketrootJournal.calcAgeDays(payload.planting_date, payload.observation_date);
+      }
+
+      try {
+        if (API.hasApiUrl() && !isLocalFallbackMode()) {
+          if (isEdit) {
+            await API.postRequest({
+              action: 'updateEntity',
+              token: API.getActiveWriteToken(),
+              entity: 'Plant_Journals',
+              id: existingRec.id,
+              payload
+            });
+          } else {
+            await API.postRequest({
+              action: 'createEntity',
+              token: API.getActiveWriteToken(),
+              entity: 'Plant_Journals',
+              payload
+            });
+          }
+          API.invalidatePublicCache();
+          const fresh = await API.getPublicBootstrap(true);
+          STATE.data = fresh.data;
+        } else {
+          const list = (STATE.data.journals || []).slice();
+          if (isEdit) {
+            const idx = list.findIndex((x) => x.id === existingRec.id);
+            if (idx !== -1) list[idx] = { ...list[idx], ...payload };
+          } else {
+            payload.id = 'JRN-' + Date.now().toString(36).toUpperCase();
+            list.unshift(payload);
+          }
+          STATE.data.journals = list;
+          saveLocalEntityFallback('racketroot_local_journals', list);
+        }
+        closeModal();
+        showPublicToast(isEdit ? 'Catatan jurnal diperbarui.' : 'Catatan jurnal baru berhasil disimpan!');
+        renderJurnal();
+      } catch (err) {
+        showPublicToast(err.message, 'error');
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = '💾 Simpan Jurnal';
+      }
+    });
+  }
+
+  async function handleDeleteJournal(id) {
+    if (!confirm('Yakin ingin menghapus catatan jurnal ini?')) return;
+    try {
+      if (API.hasApiUrl() && !isLocalFallbackMode()) {
+        await API.postRequest({
+          action: 'deleteEntity',
+          token: API.getActiveWriteToken(),
+          entity: 'Plant_Journals',
+          id
+        });
+        API.invalidatePublicCache();
+        const fresh = await API.getPublicBootstrap(true);
+        STATE.data = fresh.data;
+      } else {
+        const list = (STATE.data.journals || []).filter((x) => x.id !== id);
+        STATE.data.journals = list;
+        saveLocalEntityFallback('racketroot_local_journals', list);
+      }
+      showPublicToast('Catatan jurnal dihapus.', 'info');
+      renderJurnal();
+    } catch (err) {
+      showPublicToast(err.message, 'error');
+    }
+  }
+
+  // 5C. JADWAL PIKET TANAMAN EKSKUL BULUTANGKIS
+  function parseScheduleMembers(raw) {
+    if (Array.isArray(raw)) return raw;
+    try {
+      const parsed = JSON.parse(raw || '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function renderJadwal() {
+    const canEdit = API.isEditorUnlocked();
+    const schedules = (STATE.data.schedules || []).slice()
+      .sort((a, b) => Number(a.day_order || 99) - Number(b.day_order || 99));
+
+    const weeks = [...new Set(schedules.map((s) => s.week_label || 'Minggu Pertama'))];
+    if (!weeks.length) weeks.push('Minggu Pertama');
+    if (!STATE.scheduleWeek || !weeks.includes(STATE.scheduleWeek)) {
+      STATE.scheduleWeek = weeks[0];
+    }
+
+    const weekItems = schedules.filter((s) => (s.week_label || 'Minggu Pertama') === STATE.scheduleWeek);
+    const totalMembers = weekItems.reduce((acc, item) => acc + parseScheduleMembers(item.members_json).length, 0);
+
+    appRoot.innerHTML = `
+      <section class="section">
+        <div class="editor-access-banner no-print ${canEdit ? 'unlocked' : 'locked'}">
+          <div class="editor-access-info">
+            <span class="editor-access-badge">${canEdit ? '🔓 Mode Editor Aktif' : '🔒 Mode Publik (Lihat Saja)'}</span>
+            <small>${canEdit
+              ? 'Anda dapat mengedit jadwal harian, menambah anggota piket, atau menambah minggu baru.'
+              : 'Jadwal piket dapat dilihat seluruh anggota. Masukkan Kode Akses untuk mengubah jadwal secara dinamis.'}</small>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            ${canEdit ? `
+              <button type="button" id="schAddBtn" class="btn btn-berry" style="padding:9px 16px;min-height:40px">+ Tambah Jadwal Hari</button>
+              <button type="button" id="schLockBtn" class="btn btn-outline" style="padding:9px 14px;min-height:40px">🔒 Kunci</button>
+            ` : `
+              <button type="button" id="schUnlockBtn" class="btn btn-berry" style="padding:9px 16px;min-height:40px">🔑 Masukkan Kode Akses</button>
+            `}
+          </div>
+        </div>
+
+        <div class="schedule-hero">
+          <div class="schedule-hero-text">
+            <span class="badge" style="background:rgba(255,255,255,0.22);color:#fff;margin-bottom:8px">🏸 Ekstrakurikuler Bulutangkis • RACKETROOT</span>
+            <h2>Jadwal Piket Perawatan Tanaman</h2>
+            <p>Pembagian tugas harian penyiraman, pemupukan, dan pemantauan kondisi tanaman oleh anggota ekskul bulutangkis.</p>
+          </div>
+          <div class="schedule-hero-stats">
+            <div class="schedule-mini-stat"><strong>${escapeHtml(STATE.scheduleWeek)}</strong><span>Periode Aktif</span></div>
+            <div class="schedule-mini-stat"><strong>${weekItems.length} Hari</strong><span>Jadwal Piket</span></div>
+            <div class="schedule-mini-stat"><strong>${totalMembers} Siswa</strong><span>Petugas Terdaftar</span></div>
+          </div>
+        </div>
+
+        <div class="schedule-week-bar">
+          <div class="tabs" style="margin-bottom:0">
+            ${weeks.map((w) => `
+              <button type="button" class="tab-btn ${STATE.scheduleWeek === w ? 'active' : ''}" data-sch-week="${escapeHtml(w)}">📅 ${escapeHtml(w)}</button>
+            `).join('')}
+          </div>
+          <button type="button" id="schPrintBtn" class="btn btn-outline no-print" style="padding:8px 14px;min-height:38px">🖨️ Cetak Jadwal</button>
+        </div>
+
+        ${weekItems.length ? `
+          <div class="schedule-grid">
+            ${weekItems.map((day) => {
+              const members = parseScheduleMembers(day.members_json);
+              return `
+                <article class="schedule-day-card">
+                  <div class="schedule-day-header">
+                    <div>
+                      <span class="schedule-week-tag">${escapeHtml(day.week_label || 'Minggu Pertama')}</span>
+                      <h3>${escapeHtml(day.day_name)}</h3>
+                    </div>
+                    ${canEdit ? `
+                      <div style="display:flex;gap:6px">
+                        <button type="button" class="btn-sm edit" data-sch-edit="${escapeHtml(day.id)}">✏️ Edit</button>
+                        <button type="button" class="btn-sm del" data-sch-del="${escapeHtml(day.id)}">Hapus</button>
+                      </div>
+                    ` : `<span class="schedule-day-count">${members.length} Petugas</span>`}
+                  </div>
+
+                  <ol class="schedule-member-list">
+                    ${members.length ? members.map((m, idx) => `
+                      <li class="schedule-member-item">
+                        <span class="schedule-member-num">${idx + 1}</span>
+                        <span class="schedule-member-name">${escapeHtml(m.name || '')}</span>
+                        ${m.kelas ? `<span class="schedule-member-class">${escapeHtml(m.kelas)}</span>` : ''}
+                      </li>
+                    `).join('') : '<li style="color:var(--text-muted);font-size:0.86rem">Belum ada anggota terjadwal.</li>'}
+                  </ol>
+
+                  ${(day.tasks || day.notes) ? `
+                    <div class="schedule-task-box">
+                      ${day.tasks ? `<div><strong>🌱 Tugas:</strong> ${escapeHtml(day.tasks)}</div>` : ''}
+                      ${day.notes ? `<div style="margin-top:4px;color:var(--text-muted)"><strong>📝 Catatan:</strong> ${escapeHtml(day.notes)}</div>` : ''}
+                    </div>
+                  ` : ''}
+                </article>
+              `;
+            }).join('')}
+          </div>
+        ` : `<div class="info-panel">Belum ada jadwal untuk ${escapeHtml(STATE.scheduleWeek)}.</div>`}
+      </section>
+    `;
+
+    appRoot.querySelectorAll('[data-sch-week]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        STATE.scheduleWeek = btn.dataset.schWeek;
+        renderJadwal();
+      });
+    });
+
+    const printBtn = document.getElementById('schPrintBtn');
+    if (printBtn) printBtn.addEventListener('click', () => window.print());
+
+    const unlockBtn = document.getElementById('schUnlockBtn');
+    if (unlockBtn) unlockBtn.addEventListener('click', () => openAccessCodeModal(() => renderJadwal()));
+
+    const lockBtn = document.getElementById('schLockBtn');
+    if (lockBtn) {
+      lockBtn.addEventListener('click', () => {
+        API.clearEditorToken();
+        showPublicToast('Mode Editor dikunci kembali.', 'info');
+        renderJadwal();
+      });
+    }
+
+    const addBtn = document.getElementById('schAddBtn');
+    if (addBtn) addBtn.addEventListener('click', () => openScheduleFormModal(null, STATE.scheduleWeek));
+
+    appRoot.querySelectorAll('[data-sch-edit]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const item = schedules.find((x) => x.id === btn.dataset.schEdit);
+        if (item) openScheduleFormModal(item, item.week_label);
+      });
+    });
+
+    appRoot.querySelectorAll('[data-sch-del]').forEach((btn) => {
+      btn.addEventListener('click', () => handleDeleteSchedule(btn.dataset.schDel));
+    });
+  }
+
+  function openScheduleFormModal(existingRec, defaultWeek) {
+    const isEdit = Boolean(existingRec);
+    const rec = existingRec || {};
+    const dayMap = { Senin: 1, Selasa: 2, Rabu: 3, Kamis: 4, Jumat: 5, Sabtu: 6 };
+    let members = parseScheduleMembers(rec.members_json);
+    if (!members.length) members = [{ name: '', kelas: '' }];
+
+    openModal(isEdit ? `Edit Jadwal ${rec.day_name}` : 'Tambah Jadwal Piket Baru', `
+      <form id="scheduleEditForm">
+        <div class="public-form-grid">
+          <div class="form-group">
+            <label>Label Minggu *</label>
+            <input type="text" name="week_label" class="input-control" placeholder="mis. Minggu Pertama / Minggu Kedua" value="${escapeHtml(rec.week_label || defaultWeek || 'Minggu Pertama')}" required>
+          </div>
+          <div class="form-group">
+            <label>Hari *</label>
+            <select name="day_name" id="schDaySelect" class="input-control" required>
+              ${['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'].map((d) =>
+                `<option value="${d}" ${(rec.day_name || 'Senin') === d ? 'selected' : ''}>${d}</option>`
+              ).join('')}
+            </select>
+          </div>
+        </div>
+
+        <div style="margin:14px 0">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <label style="font-weight:700;font-size:0.88rem;color:var(--green-dark)">Daftar Anggota Piket</label>
+            <button type="button" id="schAddMemberRowBtn" class="btn btn-outline" style="padding:6px 12px;min-height:34px;font-size:0.8rem">+ Tambah Anggota</button>
+          </div>
+          <div id="schMembersContainer" style="display:grid;gap:8px"></div>
+        </div>
+
+        <div class="public-form-grid">
+          <div class="form-group full">
+            <label>Tugas Perawatan Harian</label>
+            <input type="text" name="tasks" class="input-control" placeholder="Penyiraman, cek media, bersihkan gulma..." value="${escapeHtml(rec.tasks || '')}">
+          </div>
+          <div class="form-group full">
+            <label>Catatan Tambahan</label>
+            <input type="text" name="notes" class="input-control" placeholder="Catatan khusus untuk hari ini..." value="${escapeHtml(rec.notes || '')}">
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px">
+          <button type="button" id="schCancelBtn" class="btn btn-outline">Batal</button>
+          <button type="submit" id="schSaveBtn" class="btn btn-berry">💾 Simpan Jadwal</button>
+        </div>
+      </form>
+    `);
+
+    const memBox = document.getElementById('schMembersContainer');
+    function renderMemberInputs() {
+      memBox.innerHTML = members.map((m, idx) => `
+        <div class="sch-member-edit-row">
+          <span class="schedule-member-num">${idx + 1}</span>
+          <input type="text" class="input-control" data-mem-idx="${idx}" data-mem-field="name" placeholder="Nama lengkap siswa..." value="${escapeHtml(m.name || '')}" style="flex:2;min-width:140px" required>
+          <input type="text" class="input-control" data-mem-idx="${idx}" data-mem-field="kelas" placeholder="Kelas (mis. X-E7)" value="${escapeHtml(m.kelas || '')}" style="flex:1;min-width:95px">
+          <button type="button" class="btn-sm del" data-mem-del="${idx}" title="Hapus anggota">✕</button>
+        </div>
+      `).join('');
+
+      memBox.querySelectorAll('[data-mem-idx]').forEach((inp) => {
+        inp.addEventListener('input', () => {
+          members[Number(inp.dataset.memIdx)][inp.dataset.memField] = inp.value;
+        });
+      });
+      memBox.querySelectorAll('[data-mem-del]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (members.length <= 1) {
+            showPublicToast('Minimal harus ada 1 anggota piket.', 'error');
+            return;
+          }
+          members.splice(Number(btn.dataset.memDel), 1);
+          renderMemberInputs();
+        });
+      });
+    }
+
+    renderMemberInputs();
+
+    document.getElementById('schAddMemberRowBtn').addEventListener('click', () => {
+      members.push({ name: '', kelas: '' });
+      renderMemberInputs();
+    });
+    document.getElementById('schCancelBtn').addEventListener('click', closeModal);
+
+    document.getElementById('scheduleEditForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const saveBtn = document.getElementById('schSaveBtn');
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Menyimpan...';
+
+      const fd = new FormData(e.target);
+      const dayName = fd.get('day_name');
+      const cleanedMembers = members.filter((m) => String(m.name || '').trim() !== '');
+      const payload = {
+        week_label: String(fd.get('week_label') || 'Minggu Pertama').trim(),
+        day_name: dayName,
+        day_order: dayMap[dayName] || 9,
+        members_json: JSON.stringify(cleanedMembers),
+        tasks: String(fd.get('tasks') || '').trim(),
+        notes: String(fd.get('notes') || '').trim(),
+        status: 'Published'
+      };
+
+      try {
+        if (API.hasApiUrl() && !isLocalFallbackMode()) {
+          if (isEdit) {
+            await API.postRequest({
+              action: 'updateEntity',
+              token: API.getActiveWriteToken(),
+              entity: 'Plant_Schedules',
+              id: existingRec.id,
+              payload
+            });
+          } else {
+            await API.postRequest({
+              action: 'createEntity',
+              token: API.getActiveWriteToken(),
+              entity: 'Plant_Schedules',
+              payload
+            });
+          }
+          API.invalidatePublicCache();
+          const fresh = await API.getPublicBootstrap(true);
+          STATE.data = fresh.data;
+        } else {
+          const list = (STATE.data.schedules || []).slice();
+          if (isEdit) {
+            const idx = list.findIndex((x) => x.id === existingRec.id);
+            if (idx !== -1) list[idx] = { ...list[idx], ...payload };
+          } else {
+            payload.id = 'SCH-' + Date.now().toString(36).toUpperCase();
+            list.push(payload);
+          }
+          STATE.data.schedules = list;
+          saveLocalEntityFallback('racketroot_local_schedules', list);
+        }
+        STATE.scheduleWeek = payload.week_label;
+        closeModal();
+        showPublicToast('Jadwal piket berhasil disimpan!');
+        renderJadwal();
+      } catch (err) {
+        showPublicToast(err.message, 'error');
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = '💾 Simpan Jadwal';
+      }
+    });
+  }
+
+  async function handleDeleteSchedule(id) {
+    if (!confirm('Yakin ingin menghapus jadwal hari ini?')) return;
+    try {
+      if (API.hasApiUrl() && !isLocalFallbackMode()) {
+        await API.postRequest({
+          action: 'deleteEntity',
+          token: API.getActiveWriteToken(),
+          entity: 'Plant_Schedules',
+          id
+        });
+        API.invalidatePublicCache();
+        const fresh = await API.getPublicBootstrap(true);
+        STATE.data = fresh.data;
+      } else {
+        const list = (STATE.data.schedules || []).filter((x) => x.id !== id);
+        STATE.data.schedules = list;
+        saveLocalEntityFallback('racketroot_local_schedules', list);
+      }
+      showPublicToast('Jadwal hari dihapus.', 'info');
+      renderJadwal();
+    } catch (err) {
+      showPublicToast(err.message, 'error');
+    }
+  }
+
   // 6. TENTANG APLIKASI
   function renderTentang() {
     const s = STATE.data.settings || {};
@@ -835,6 +1603,7 @@
       const res = await API.getPublicBootstrap(false);
       STATE.data = res.data;
       STATE.source = res.source;
+      applyLocalFallbackOverrides();
       applyDynamicChrome();
       handleHashChange();
     } catch (err) {

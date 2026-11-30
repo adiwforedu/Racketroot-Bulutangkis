@@ -1,4 +1,4 @@
-﻿/**
+/**
  * RACKETROOT - Dashboard Admin & Pengelola CRUD Lengkap
  */
 (function () {
@@ -443,6 +443,8 @@
       { id: 'ensiklopedia', label: 'Ensiklopedia Tanaman', icon: '🪴', target: 'ensiklopedia', group: '' },
       { id: 'budidaya', label: 'Panduan Budidaya', icon: '📋', target: 'budidaya', group: '' },
       { id: 'multimedia', label: 'Galeri Multimedia', icon: '🎬', target: 'multimedia', group: '' },
+      { id: 'jurnal', label: 'Jurnal Pertumbuhan', icon: '📓', target: 'jurnal', group: '' },
+      { id: 'jadwal', label: 'Jadwal Piket Ekskul', icon: '🏸', target: 'jadwal', group: '' },
       { id: 'artikel', label: 'Artikel & Info', icon: '📰', target: 'artikel', group: 'PENGETAHUAN' },
       { id: 'tentang', label: 'Tentang Aplikasi', icon: 'ℹ️', target: 'tentang', group: 'PENGETAHUAN' }
     ];
@@ -619,6 +621,8 @@
               <option value="ensiklopedia" ${m.target === 'ensiklopedia' ? 'selected' : ''}>ensiklopedia (Ensiklopedia)</option>
               <option value="budidaya" ${m.target === 'budidaya' ? 'selected' : ''}>budidaya (Panduan Budidaya)</option>
               <option value="multimedia" ${m.target === 'multimedia' ? 'selected' : ''}>multimedia (Galeri Multimedia)</option>
+              <option value="jurnal" ${m.target === 'jurnal' ? 'selected' : ''}>jurnal (Jurnal Pertumbuhan)</option>
+              <option value="jadwal" ${m.target === 'jadwal' ? 'selected' : ''}>jadwal (Jadwal Piket Ekskul)</option>
               <option value="artikel" ${m.target === 'artikel' ? 'selected' : ''}>artikel (Artikel &amp; Info)</option>
               <option value="tentang" ${m.target === 'tentang' ? 'selected' : ''}>tentang (Tentang Aplikasi)</option>
             </select>

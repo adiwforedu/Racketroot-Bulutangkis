@@ -1,10 +1,11 @@
-﻿/**
+/**
  * RACKETROOT - Klien API Terpusat & Utilitas Keamanan
  */
 window.RacketrootAPI = (function () {
   const CFG = window.RACKETROOT_CONFIG || {};
   const TOKEN_KEY = 'racketroot_admin_token';
   const USER_KEY = 'racketroot_admin_user';
+  const EDITOR_TOKEN_KEY = 'racketroot_editor_token';
   const CACHE_KEY = 'racketroot_public_cache';
 
   function getApiUrl() {
@@ -42,6 +43,23 @@ window.RacketrootAPI = (function () {
       return trimmed;
     }
     return '';
+  }
+
+  /**
+   * Mengonversi URL berbagi Google Drive menjadi URL gambar langsung yang bisa dirender di <img>.
+   */
+  function normalizeImageUrl(url) {
+    const clean = sanitizeUrl(url);
+    if (!clean) return '';
+    const driveFileMatch = clean.match(/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/i);
+    if (driveFileMatch) {
+      return 'https://lh3.googleusercontent.com/d/' + driveFileMatch[1];
+    }
+    const driveIdMatch = clean.match(/drive\.google\.com\/(?:open|uc)\?[^#]*id=([A-Za-z0-9_-]+)/i);
+    if (driveIdMatch) {
+      return 'https://lh3.googleusercontent.com/d/' + driveIdMatch[1];
+    }
+    return clean;
   }
 
   function formatMultilineHtml(text) {
@@ -144,6 +162,28 @@ window.RacketrootAPI = (function () {
     sessionStorage.removeItem(USER_KEY);
   }
 
+  function getEditorToken() {
+    return sessionStorage.getItem(EDITOR_TOKEN_KEY) || '';
+  }
+
+  function setEditorToken(token) {
+    if (token) {
+      sessionStorage.setItem(EDITOR_TOKEN_KEY, token);
+    }
+  }
+
+  function clearEditorToken() {
+    sessionStorage.removeItem(EDITOR_TOKEN_KEY);
+  }
+
+  function isEditorUnlocked() {
+    return Boolean(getToken() || getEditorToken());
+  }
+
+  function getActiveWriteToken() {
+    return getToken() || getEditorToken();
+  }
+
   async function getRequest(params) {
     const base = getApiUrl();
     if (!base) throw new Error('URL API Google Apps Script belum dikonfigurasi.');
@@ -209,6 +249,7 @@ window.RacketrootAPI = (function () {
     hasApiUrl,
     escapeHtml,
     sanitizeUrl,
+    normalizeImageUrl,
     formatMultilineHtml,
     youtubeEmbedUrl,
     resolveVideoEmbed,
@@ -216,6 +257,11 @@ window.RacketrootAPI = (function () {
     getUser,
     setSession,
     clearSession,
+    getEditorToken,
+    setEditorToken,
+    clearEditorToken,
+    isEditorUnlocked,
+    getActiveWriteToken,
     getRequest,
     postRequest,
     getPublicBootstrap,
