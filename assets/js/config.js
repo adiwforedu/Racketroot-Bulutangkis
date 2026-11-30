@@ -1,17 +1,17 @@
 ﻿/**
- * ROCKETROOT - Konfigurasi Aplikasi Frontend
+ * RACKETROOT - Konfigurasi Aplikasi Frontend
  * 
  * Catatan Keamanan:
  * - JANGAN PERNAH menyimpan password, API secret, atau token admin di file ini.
  * - URL Web App Google Apps Script bersifat publik (endpoint API), sedangkan
  *   seluruh otorisasi dan validasi sesi dilakukan di sisi backend (Google Apps Script).
  */
-window.ROCKETROOT_CONFIG = {
-  APP_NAME: 'ROCKETROOT',
+window.RACKETROOT_CONFIG = {
+  APP_NAME: 'RACKETROOT',
   APP_TAGLINE: 'Ensiklopedia Digital Tanaman & Jurnal Pertumbuhan',
   // Ganti URL di bawah ini dengan URL Web App hasil deployment Google Apps Script Anda
   // Contoh: 'https://script.google.com/macros/s/AKfycbx.../exec'
-  API_URL: localStorage.getItem('rocketroot_api_url') || '',
+  API_URL: localStorage.getItem('racketroot_api_url') || '',
   
   // Mode fallback lokal: jika API_URL belum diisi, aplikasi menggunakan data awal Stroberi
   // dari assets/data/seed-strawberry.js agar halaman publik tetap bisa dieksplorasi,

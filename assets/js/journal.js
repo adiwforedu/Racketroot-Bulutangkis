@@ -1,9 +1,9 @@
 ﻿/**
- * ROCKETROOT - Modul Khusus Jurnal Harian Pertumbuhan Tanaman
+ * RACKETROOT - Modul Khusus Jurnal Harian Pertumbuhan Tanaman
  * Menggunakan data pengamatan aktual dari Google Sheets (bukan simulasi).
  */
-window.RocketrootJournal = (function () {
-  const API = window.RocketrootAPI;
+window.RacketrootJournal = (function () {
+  const API = window.RacketrootAPI;
   const { escapeHtml, sanitizeUrl } = API;
 
   let JSTATE = {
@@ -93,7 +93,7 @@ window.RocketrootJournal = (function () {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'jurnal-pertumbuhan-rocketroot-' + new Date().toISOString().slice(0, 10) + '.csv';
+    a.download = 'jurnal-pertumbuhan-racketroot-' + new Date().toISOString().slice(0, 10) + '.csv';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

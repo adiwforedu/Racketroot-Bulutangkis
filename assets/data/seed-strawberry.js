@@ -1,14 +1,14 @@
 ﻿/**
- * ROCKETROOT - Data Awal Ilmiah Tanaman Stroberi (Fragaria × ananassa)
+ * RACKETROOT - Data Awal Ilmiah Tanaman Stroberi (Fragaria × ananassa)
  * Digunakan sebagai fallback publik read-only apabila API_URL Google Apps Script
  * belum dikonfigurasi. Ketika API_URL aktif, seluruh data diambil langsung dari Google Sheets.
  */
-window.ROCKETROOT_SEED = {
+window.RACKETROOT_SEED = {
   settings: {
-    site_title: 'ROCKETROOT',
+    site_title: 'RACKETROOT',
     site_subtitle: 'Ensiklopedia Digital Tanaman & Jurnal Pertumbuhan',
     institution_name: 'Program Pendidikan Koding & Kecerdasan Artifisial (KKA) Jenjang SMA',
-    about_purpose: 'ROCKETROOT dikembangkan sebagai media pembelajaran interaktif berbasis web untuk menjembatani literasi sains biologi/botani dengan teknologi informasi dan kecerdasan artifisial bagi peserta didik SMA.'
+    about_purpose: 'RACKETROOT dikembangkan sebagai media pembelajaran interaktif berbasis web untuk menjembatani literasi sains biologi/botani dengan teknologi informasi dan kecerdasan artifisial bagi peserta didik SMA.'
   },
   categories: [
     {
@@ -105,7 +105,7 @@ window.ROCKETROOT_SEED = {
       summary: 'Mengupas perbedaan antara buah berry sejati dan buah agregat semu pada tanaman stroberi berdasarkan struktur bunga.',
       content: 'Dalam kehidupan sehari-hari, kita menyebut stroberi sebagai buah berry. Namun dalam ilmu botani, buah berry sejati (true berry) berkembang dari satu bakal buah (ovarium) tunggal dengan banyak biji di dalam daging buahnya—contohnya tomat, anggur, dan pisang.\n\nSebaliknya, bunga stroberi memiliki banyak putik terpisah pada satu dasar bunga (reseptakel). Bagian merah manis yang kita makan sebenarnya adalah reseptakel yang membesar, sedangkan buah sejatinya adalah titik-titik kecil keras bernama achene yang menempel di permukaan luar. Oleh karena itu, secara ilmiah stroberi diklasifikasikan sebagai buah agregat semu (aggregate accessory fruit).',
       cover_image: 'https://images.unsplash.com/photo-1518635017498-87f514b751ba?auto=format&fit=crop&w=900&q=80',
-      author: 'Tim Edukasi Botani Rocketroot',
+      author: 'Tim Edukasi Botani Racketroot',
       published_date: '2026-10-15',
       status: 'Published'
     },
@@ -118,7 +118,7 @@ window.ROCKETROOT_SEED = {
       summary: 'Bagaimana sensor kelembapan, fertigasi tetes otomatis, dan kecerdasan artifisial meningkatkan produktivitas stroberi.',
       content: 'Budidaya stroberi sangat sensitif terhadap fluktuasi suhu dan kelembapan media tanam. Di era Pertanian 4.0, petani modern dan laboratorium sekolah memanfaatkan mikrokontroler serta sensor kelembapan tanah (soil moisture sensor) untuk mengatur irigasi tetes secara otomatis.\n\nSelain itu, teknologi Kecerdasan Artifisial (AI) berbasis computer vision kini digunakan untuk mendeteksi tingkat kematangan buah stroberi dan gejala awal serangan penyakit bercak daun secara real-time melalui kamera.',
       cover_image: 'https://images.unsplash.com/photo-1595855759920-86582396756a?auto=format&fit=crop&w=900&q=80',
-      author: 'Tim KKA SMA Rocketroot',
+      author: 'Tim KKA SMA Racketroot',
       published_date: '2026-11-02',
       status: 'Published'
     }
@@ -131,7 +131,7 @@ window.ROCKETROOT_SEED = {
       topic: 'Morfologi Tumbuhan',
       description: 'Diagram bagian-bagian utama tanaman stroberi mulai dari akar serabut, crown, stolon, daun trifoliate, bunga sempurna, hingga buah semu (achene).',
       image_url: 'assets/img/infografis-stroberi.svg',
-      source_credit: 'Ilustrasi Edukasi ROCKETROOT',
+      source_credit: 'Ilustrasi Edukasi RACKETROOT',
       status: 'Published'
     }
   ],
