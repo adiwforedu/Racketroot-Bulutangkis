@@ -1,0 +1,670 @@
+/**
+ * GREENPEDIA - Dashboard Admin & Pengelola CRUD Lengkap
+ */
+(function () {
+  const API = window.GreenpediaAPI;
+  const { escapeHtml, sanitizeUrl } = API;
+
+  let ADMIN_STATE = {
+    user: null,
+    data: {},
+    activeSection: 'overview',
+    searchQuery: '',
+    statusFilter: ''
+  };
+
+  // Definisi form CRUD untuk setiap entitas Google Sheets
+  const ENTITY_SCHEMAS = {
+    Plants: {
+      label: 'Data Tanaman',
+      columns: ['local_name', 'scientific_name', 'status', 'is_featured'],
+      fields: [
+        { name: 'local_name', label: 'Nama Lokal', type: 'text', required: true },
+        { name: 'scientific_name', label: 'Nama Ilmiah', type: 'text', required: true },
+        { name: 'slug', label: 'Slug URL (otomatis jika kosong)', type: 'text' },
+        { name: 'category_id', label: 'Kategori', type: 'relation', relEntity: 'Categories', relLabel: 'name' },
+        { name: 'image_url', label: 'Foto Tanaman (URL atau Upload Drive)', type: 'image', full: true },
+        { name: 'short_description', label: 'Pengertian Singkat', type: 'textarea', full: true },
+        { name: 'characteristics', label: 'Karakteristik Umum', type: 'textarea', full: true },
+        { name: 'history_origin', label: 'Sejarah & Asal Tanaman', type: 'textarea', full: true },
+        { name: 'life_cycle', label: 'Siklus Hidup & Fase Pertumbuhan', type: 'textarea', full: true },
+        { name: 'morphology_root', label: 'Morfologi Akar', type: 'textarea' },
+        { name: 'morphology_stem', label: 'Morfologi Batang', type: 'textarea' },
+        { name: 'morphology_leaf', label: 'Morfologi Daun', type: 'textarea' },
+        { name: 'morphology_flower', label: 'Morfologi Bunga', type: 'textarea' },
+        { name: 'morphology_fruit', label: 'Morfologi Buah', type: 'textarea' },
+        { name: 'morphology_seed', label: 'Morfologi Biji', type: 'textarea' },
+        { name: 'varieties', label: 'Jenis & Varietas', type: 'textarea', full: true },
+        { name: 'habitat_requirements', label: 'Habitat & Syarat Tumbuh', type: 'textarea', full: true },
+        { name: 'benefits_contents', label: 'Kandungan & Manfaat', type: 'textarea', full: true },
+        { name: 'fun_facts', label: 'Fakta Menarik & Teknologi', type: 'textarea', full: true },
+        { name: 'is_featured', label: 'Tampilkan di Unggulan?', type: 'select', options: ['true', 'false'] },
+        { name: 'status', label: 'Status Publikasi', type: 'select', options: ['Published', 'Draft'], required: true }
+      ]
+    },
+    Classifications: {
+      label: 'Klasifikasi Biologi',
+      columns: ['plant_id', 'kingdom', 'family', 'species', 'status'],
+      fields: [
+        { name: 'plant_id', label: 'Tanaman', type: 'relation', relEntity: 'Plants', relLabel: 'local_name', required: true },
+        { name: 'kingdom', label: 'Kingdom', type: 'text', required: true },
+        { name: 'division', label: 'Divisi', type: 'text', required: true },
+        { name: 'class_name', label: 'Kelas', type: 'text', required: true },
+        { name: 'order_name', label: 'Ordo', type: 'text', required: true },
+        { name: 'family', label: 'Famili', type: 'text', required: true },
+        { name: 'genus', label: 'Genus', type: 'text', required: true },
+        { name: 'species', label: 'Spesies', type: 'text', required: true },
+        { name: 'taxonomy_notes', label: 'Catatan Sistem Klasifikasi', type: 'textarea', full: true },
+        { name: 'status', label: 'Status Publikasi', type: 'select', options: ['Published', 'Draft'] }
+      ]
+    },
+    Cultivation_Guides: {
+      label: 'Panduan Budidaya',
+      columns: ['step_number', 'step_title', 'phase_group', 'status'],
+      fields: [
+        { name: 'plant_id', label: 'Tanaman', type: 'relation', relEntity: 'Plants', relLabel: 'local_name', required: true },
+        { name: 'step_number', label: 'Urutan Tahap', type: 'number', required: true },
+        { name: 'step_title', label: 'Judul Tahap', type: 'text', required: true },
+        { name: 'phase_group', label: 'Kelompok Fase', type: 'select', options: ['Persiapan', 'Penanaman', 'Perawatan', 'Perlindungan', 'Generatif', 'Panen', 'Pascapanen'] },
+        { name: 'description', label: 'Penjelasan Langkah', type: 'textarea', full: true, required: true },
+        { name: 'tools_materials', label: 'Alat & Bahan', type: 'textarea', full: true },
+        { name: 'tips', label: 'Tips Praktis', type: 'textarea', full: true },
+        { name: 'status', label: 'Status Publikasi', type: 'select', options: ['Published', 'Draft'] }
+      ]
+    },
+    Categories: {
+      label: 'Kategori Tanaman',
+      columns: ['name', 'slug', 'icon', 'status'],
+      fields: [
+        { name: 'name', label: 'Nama Kategori', type: 'text', required: true },
+        { name: 'slug', label: 'Slug', type: 'text' },
+        { name: 'icon', label: 'Ikon / Emoji', type: 'text' },
+        { name: 'color', label: 'Warna Hex', type: 'text' },
+        { name: 'description', label: 'Deskripsi', type: 'textarea', full: true },
+        { name: 'status', label: 'Status Publikasi', type: 'select', options: ['Published', 'Draft'] }
+      ]
+    },
+    Articles: {
+      label: 'Artikel Edukasi',
+      columns: ['title', 'category_tag', 'author', 'status'],
+      fields: [
+        { name: 'plant_id', label: 'Tanaman Terkait', type: 'relation', relEntity: 'Plants', relLabel: 'local_name' },
+        { name: 'title', label: 'Judul Artikel', type: 'text', required: true, full: true },
+        { name: 'category_tag', label: 'Kategori / Tag', type: 'select', options: ['Artikel Edukasi', 'Tips Budidaya', 'Fakta Ilmiah', 'Permasalahan Tanaman', 'Inovasi Pertanian'] },
+        { name: 'author', label: 'Penulis', type: 'text' },
+        { name: 'published_date', label: 'Tanggal Publikasi', type: 'date' },
+        { name: 'cover_image', label: 'Gambar Sampul', type: 'image', full: true },
+        { name: 'summary', label: 'Ringkasan', type: 'textarea', full: true },
+        { name: 'content', label: 'Isi Lengkap Artikel', type: 'textarea', full: true, required: true },
+        { name: 'status', label: 'Status Publikasi', type: 'select', options: ['Published', 'Draft'] }
+      ]
+    },
+    Infographics: {
+      label: 'Infografis',
+      columns: ['title', 'topic', 'source_credit', 'status'],
+      fields: [
+        { name: 'plant_id', label: 'Tanaman Terkait', type: 'relation', relEntity: 'Plants', relLabel: 'local_name' },
+        { name: 'title', label: 'Judul Infografis', type: 'text', required: true },
+        { name: 'topic', label: 'Topik', type: 'text' },
+        { name: 'image_url', label: 'File / URL Infografis', type: 'image', full: true, required: true },
+        { name: 'description', label: 'Deskripsi', type: 'textarea', full: true },
+        { name: 'source_credit', label: 'Sumber / Kredit', type: 'text' },
+        { name: 'status', label: 'Status Publikasi', type: 'select', options: ['Published', 'Draft'] }
+      ]
+    },
+    Videos: {
+      label: 'Video Grafis (YouTube)',
+      columns: ['title', 'category_tag', 'duration', 'status'],
+      fields: [
+        { name: 'plant_id', label: 'Tanaman Terkait', type: 'relation', relEntity: 'Plants', relLabel: 'local_name' },
+        { name: 'title', label: 'Judul Video', type: 'text', required: true },
+        { name: 'category_tag', label: 'Kategori Video', type: 'text' },
+        { name: 'youtube_url', label: 'URL YouTube', type: 'text', required: true, full: true },
+        { name: 'duration', label: 'Durasi (misal 08:45)', type: 'text' },
+        { name: 'description', label: 'Deskripsi Video', type: 'textarea', full: true },
+        { name: 'status', label: 'Status Publikasi', type: 'select', options: ['Published', 'Draft'] }
+      ]
+    },
+    Gallery: {
+      label: 'Galeri Foto',
+      columns: ['title', 'photo_type', 'taken_date', 'status'],
+      fields: [
+        { name: 'plant_id', label: 'Tanaman Terkait', type: 'relation', relEntity: 'Plants', relLabel: 'local_name' },
+        { name: 'title', label: 'Judul Foto', type: 'text', required: true },
+        { name: 'photo_type', label: 'Jenis Foto', type: 'text' },
+        { name: 'taken_date', label: 'Tanggal Pengambilan', type: 'date' },
+        { name: 'image_url', label: 'Foto (URL / Upload Drive)', type: 'image', full: true, required: true },
+        { name: 'caption', label: 'Keterangan Foto', type: 'textarea', full: true },
+        { name: 'status', label: 'Status Publikasi', type: 'select', options: ['Published', 'Draft'] }
+      ]
+    },
+    References: {
+      label: 'Referensi Ilmiah',
+      columns: ['title', 'authors', 'year', 'status'],
+      fields: [
+        { name: 'plant_id', label: 'Tanaman Terkait', type: 'relation', relEntity: 'Plants', relLabel: 'local_name' },
+        { name: 'title', label: 'Judul Publikasi / Buku', type: 'text', required: true, full: true },
+        { name: 'authors', label: 'Penulis / Institusi', type: 'text', required: true },
+        { name: 'year', label: 'Tahun', type: 'text' },
+        { name: 'publisher_journal', label: 'Penerbit / Jurnal', type: 'text' },
+        { name: 'ref_type', label: 'Jenis Referensi', type: 'text' },
+        { name: 'url_doi', label: 'URL / DOI', type: 'text', full: true },
+        { name: 'status', label: 'Status Publikasi', type: 'select', options: ['Published', 'Draft'] }
+      ]
+    },
+    Settings: {
+      label: 'Pengaturan Situs',
+      columns: ['setting_key', 'setting_value', 'description'],
+      fields: [
+        { name: 'setting_key', label: 'Kunci Pengaturan', type: 'text', required: true },
+        { name: 'setting_value', label: 'Nilai', type: 'textarea', full: true, required: true },
+        { name: 'description', label: 'Keterangan', type: 'text', full: true }
+      ]
+    },
+    Admin_Users: {
+      label: 'Pengguna Admin',
+      columns: ['username', 'full_name', 'role', 'is_active'],
+      fields: [
+        { name: 'username', label: 'Username', type: 'text', required: true },
+        { name: 'full_name', label: 'Nama Lengkap', type: 'text', required: true },
+        { name: 'email', label: 'Email', type: 'email' },
+        { name: 'role', label: 'Peran (RBAC)', type: 'select', options: ['superadmin', 'editor', 'observer'], required: true },
+        { name: 'password', label: 'Password (min. 8 karakter; kosongkan jika tidak ubah saat edit)', type: 'password' },
+        { name: 'is_active', label: 'Aktif?', type: 'select', options: ['true', 'false'] }
+      ]
+    },
+    Plant_Journals: {
+      label: 'Jurnal Pertumbuhan Tanaman',
+      columns: ['observation_date', 'plant_name', 'plant_code', 'height_cm'],
+      fields: [
+        { name: 'observation_date', label: 'Tanggal Pengamatan', type: 'date', required: true },
+        { name: 'planting_date', label: 'Tanggal Tanam (untuk hitung umur otomatis)', type: 'date' },
+        { name: 'plant_id', label: 'Referensi Tanaman', type: 'relation', relEntity: 'Plants', relLabel: 'local_name' },
+        { name: 'plant_name', label: 'Nama Tanaman', type: 'text', required: true },
+        { name: 'plant_code', label: 'Nomor / Kode Tanaman (mis. STR-01)', type: 'text', required: true },
+        { name: 'plant_condition', label: 'Kondisi Umum Tanaman', type: 'select', options: ['Sangat Sehat', 'Sehat', 'Cukup Baik', 'Kurang Sehat', 'Sakit / Kritis'] },
+        { name: 'height_cm', label: 'Tinggi Tanaman (cm)', type: 'number', required: true },
+        { name: 'leaf_count', label: 'Jumlah Daun (helai)', type: 'number', required: true },
+        { name: 'stem_leaf_condition', label: 'Kondisi Batang & Daun', type: 'text' },
+        { name: 'flower_fruit_condition', label: 'Kondisi Bunga & Buah', type: 'text' },
+        { name: 'media_condition', label: 'Kondisi Media Tanam', type: 'text' },
+        { name: 'watering_status', label: 'Penyiraman', type: 'text' },
+        { name: 'fertilizing_status', label: 'Pemupukan', type: 'text' },
+        { name: 'care_actions', label: 'Tindakan Perawatan', type: 'textarea', full: true },
+        { name: 'pest_disease', label: 'Gangguan Hama / Penyakit', type: 'text' },
+        { name: 'issues_found', label: 'Kendala yang Ditemukan', type: 'text' },
+        { name: 'handling_actions', label: 'Tindakan Penanganan', type: 'textarea', full: true },
+        { name: 'progress_notes', label: 'Catatan Perkembangan', type: 'textarea', full: true },
+        { name: 'photo_url', label: 'Dokumentasi Foto (URL / Upload Drive)', type: 'image', full: true }
+      ]
+    }
+  };
+
+  // DOM refs
+  const loginView = document.getElementById('loginView');
+  const dashboardView = document.getElementById('dashboardView');
+  const apiUrlInput = document.getElementById('apiUrlInput');
+  const loginForm = document.getElementById('loginForm');
+  const loginError = document.getElementById('loginError');
+  const adminContent = document.getElementById('adminContent');
+  const sectionHeading = document.getElementById('sectionHeading');
+  const adminUserBadge = document.getElementById('adminUserBadge');
+  const adminSidebar = document.getElementById('adminSidebar');
+  const adminModal = document.getElementById('adminModal');
+  const adminModalTitle = document.getElementById('adminModalTitle');
+  const adminModalBody = document.getElementById('adminModalBody');
+  const backupDbBtn = document.getElementById('backupDbBtn');
+  const navUsersBtn = document.getElementById('navUsersBtn');
+
+  function showToast(msg, type = 'success') {
+    const box = document.getElementById('toastContainer');
+    const el = document.createElement('div');
+    el.className = 'toast ' + type;
+    el.textContent = msg;
+    box.appendChild(el);
+    setTimeout(() => el.remove(), 4000);
+  }
+
+  function openModal(title, html) {
+    adminModalTitle.textContent = title;
+    adminModalBody.innerHTML = html;
+    adminModal.classList.add('open');
+  }
+
+  function closeModal() {
+    adminModal.classList.remove('open');
+    adminModalBody.innerHTML = '';
+  }
+
+  function init() {
+    apiUrlInput.value = API.getApiUrl();
+    document.getElementById('adminModalClose').addEventListener('click', closeModal);
+    adminModal.addEventListener('click', (e) => { if (e.target === adminModal) closeModal(); });
+
+    document.getElementById('adminMobileMenuBtn').addEventListener('click', () => {
+      adminSidebar.classList.toggle('open');
+    });
+
+    document.querySelectorAll('.sidebar-btn[data-section]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ADMIN_STATE.activeSection = btn.dataset.section;
+        ADMIN_STATE.searchQuery = '';
+        ADMIN_STATE.statusFilter = '';
+        adminSidebar.classList.remove('open');
+        document.querySelectorAll('.sidebar-btn[data-section]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderSection();
+      });
+    });
+
+    document.getElementById('refreshDataBtn').addEventListener('click', loadAdminData);
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+      API.clearSession();
+      dashboardView.hidden = true;
+      loginView.hidden = false;
+      showToast('Anda telah keluar dari sesi admin.', 'info');
+    });
+
+    backupDbBtn.addEventListener('click', async () => {
+      if (!confirm('Buat salinan backup Google Sheets di Google Drive sekarang?')) return;
+      try {
+        const res = await API.postRequest({ action: 'backupDatabase', token: API.getToken() });
+        showToast(res.message || 'Backup berhasil dibuat.');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    loginForm.addEventListener('submit', handleLoginSubmit);
+
+    // Cek sesi yang masih aktif
+    const existingToken = API.getToken();
+    const existingUser = API.getUser();
+    if (existingToken && existingUser && API.hasApiUrl()) {
+      ADMIN_STATE.user = existingUser;
+      enterDashboard();
+    }
+  }
+
+  async function handleLoginSubmit(e) {
+    e.preventDefault();
+    loginError.hidden = true;
+    const urlVal = apiUrlInput.value.trim();
+    if (!urlVal) {
+      loginError.textContent = 'Masukkan URL Web App Google Apps Script terlebih dahulu.';
+      loginError.hidden = false;
+      return;
+    }
+    API.setApiUrl(urlVal);
+
+    const btn = document.getElementById('loginSubmitBtn');
+    btn.disabled = true;
+    btn.textContent = 'Memverifikasi...';
+    try {
+      const res = await API.postRequest({
+        action: 'login',
+        username: document.getElementById('loginUsername').value.trim(),
+        password: document.getElementById('loginPassword').value
+      });
+      API.setSession(res.token, res.user);
+      ADMIN_STATE.user = res.user;
+      enterDashboard();
+      showToast('Selamat datang, ' + (res.user.fullName || res.user.username) + '!');
+    } catch (err) {
+      loginError.textContent = err.message;
+      loginError.hidden = false;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Masuk ke Dashboard';
+    }
+  }
+
+  async function enterDashboard() {
+    loginView.hidden = true;
+    dashboardView.hidden = false;
+    const u = ADMIN_STATE.user || {};
+    adminUserBadge.textContent = `Masuk sebagai: ${u.fullName || u.username} (Peran: ${u.role})`;
+    backupDbBtn.hidden = u.role !== 'superadmin';
+    navUsersBtn.hidden = u.role !== 'superadmin';
+    await loadAdminData();
+  }
+
+  async function loadAdminData() {
+    adminContent.innerHTML = '<div class="admin-card">Memuat data dari Google Sheets...</div>';
+    try {
+      const res = await API.postRequest({ action: 'getAdminBootstrap', token: API.getToken() });
+      ADMIN_STATE.data = res.data || {};
+      renderSection();
+    } catch (err) {
+      showToast(err.message, 'error');
+      if (/sesi|token|kedaluwarsa/i.test(err.message)) {
+        API.clearSession();
+        dashboardView.hidden = true;
+        loginView.hidden = false;
+      }
+    }
+  }
+
+  function renderSection() {
+    const sec = ADMIN_STATE.activeSection;
+    if (sec === 'overview') {
+      sectionHeading.textContent = 'Ringkasan Dashboard';
+      renderOverview();
+      return;
+    }
+    if (sec === 'Plant_Journals') {
+      sectionHeading.textContent = 'Jurnal Pertumbuhan Tanaman';
+      window.GreenpediaJournal.render(adminContent, ADMIN_STATE.data, {
+        openCreateJournal: (plants) => openEntityForm('Plant_Journals', null, plants),
+        openEditJournal: (rec, plants) => openEntityForm('Plant_Journals', rec, plants),
+        deleteJournal: (id) => handleDelete('Plant_Journals', id)
+      });
+      return;
+    }
+    const schema = ENTITY_SCHEMAS[sec];
+    sectionHeading.textContent = schema ? schema.label : sec;
+    renderEntityTable(sec);
+  }
+
+  function renderOverview() {
+    const d = ADMIN_STATE.data;
+    const cards = [
+      { icon: '🪴', label: 'Tanaman', count: (d.Plants || []).length, sec: 'Plants' },
+      { icon: '📓', label: 'Catatan Jurnal', count: (d.Plant_Journals || []).length, sec: 'Plant_Journals' },
+      { icon: '📋', label: 'Panduan Budidaya', count: (d.Cultivation_Guides || []).length, sec: 'Cultivation_Guides' },
+      { icon: '📰', label: 'Artikel Edukasi', count: (d.Articles || []).length, sec: 'Articles' },
+      { icon: '🖼️', label: 'Infografis', count: (d.Infographics || []).length, sec: 'Infographics' },
+      { icon: '🎬', label: 'Video YouTube', count: (d.Videos || []).length, sec: 'Videos' },
+      { icon: '📸', label: 'Galeri Foto', count: (d.Gallery || []).length, sec: 'Gallery' },
+      { icon: '📚', label: 'Referensi Ilmiah', count: (d.References || []).length, sec: 'References' }
+    ];
+
+    adminContent.innerHTML = `
+      <div class="stats-grid" style="margin-top:0;margin-bottom:20px">
+        ${cards.map((c) => `
+          <div class="stat-card" style="cursor:pointer" data-jump-sec="${c.sec}">
+            <div class="stat-icon">${c.icon}</div>
+            <div>
+              <div class="stat-value">${c.count}</div>
+              <div class="stat-label">${c.label}</div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+      <div class="admin-card">
+        <h3 style="margin-top:0;color:var(--green-dark)">🔒 Keamanan Akun &amp; Konfigurasi</h3>
+        <p style="color:var(--text-muted)">Disarankan mengganti password default segera setelah instalasi pertama.</p>
+        <button id="openChangePwdBtn" class="btn btn-outline">Ubah Password Saya</button>
+      </div>
+    `;
+
+    adminContent.querySelectorAll('[data-jump-sec]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const btn = document.querySelector(`.sidebar-btn[data-section="${el.dataset.jumpSec}"]`);
+        if (btn) btn.click();
+      });
+    });
+    document.getElementById('openChangePwdBtn').addEventListener('click', openChangePasswordModal);
+  }
+
+  function renderEntityTable(entity) {
+    const schema = ENTITY_SCHEMAS[entity];
+    const rows = ADMIN_STATE.data[entity] || [];
+    const q = ADMIN_STATE.searchQuery.toLowerCase();
+
+    const filtered = rows.filter((r) => {
+      const mStatus = !ADMIN_STATE.statusFilter || String(r.status || '') === ADMIN_STATE.statusFilter;
+      const mSearch = !q || JSON.stringify(r).toLowerCase().includes(q);
+      return mStatus && mSearch;
+    });
+
+    adminContent.innerHTML = `
+      <div class="admin-card" style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:center">
+        <div style="display:flex;flex-wrap:wrap;gap:10px;flex:1">
+          <input type="search" id="entitySearchInput" class="input-control" style="flex:1;min-width:200px" placeholder="Cari ${escapeHtml(schema.label)}..." value="${escapeHtml(ADMIN_STATE.searchQuery)}">
+          ${entity !== 'Settings' && entity !== 'Admin_Users' ? `
+            <select id="entityStatusFilter" class="input-control">
+              <option value="">Semua Status</option>
+              <option value="Published" ${ADMIN_STATE.statusFilter === 'Published' ? 'selected' : ''}>Published</option>
+              <option value="Draft" ${ADMIN_STATE.statusFilter === 'Draft' ? 'selected' : ''}>Draft</option>
+            </select>
+          ` : ''}
+        </div>
+        <button id="addNewEntityBtn" class="btn btn-berry">+ Tambah ${escapeHtml(schema.label)}</button>
+      </div>
+
+      <div class="admin-card">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                ${schema.columns.map((c) => `<th>${escapeHtml(c)}</th>`).join('')}
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filtered.length ? filtered.map((r) => `
+                <tr>
+                  <td><small>${escapeHtml(r.id)}</small></td>
+                  ${schema.columns.map((c) => {
+                    const val = r[c];
+                    if (c === 'status') {
+                      const cls = String(val).toLowerCase() === 'published' ? 'status-published' : 'status-draft';
+                      return `<td><span class="status-pill ${cls}">${escapeHtml(val || 'Draft')}</span></td>`;
+                    }
+                    return `<td>${escapeHtml(val)}</td>`;
+                  }).join('')}
+                  <td>
+                    <div class="action-btns">
+                      <button class="btn-sm edit" data-edit-id="${escapeHtml(r.id)}">Edit</button>
+                      <button class="btn-sm del" data-del-id="${escapeHtml(r.id)}">Hapus</button>
+                    </div>
+                  </td>
+                </tr>
+              `).join('') : `<tr><td colspan="${schema.columns.length + 2}">Tidak ada data ditemukan.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('entitySearchInput').addEventListener('input', (e) => {
+      ADMIN_STATE.searchQuery = e.target.value;
+      renderEntityTable(entity);
+      const inp = document.getElementById('entitySearchInput');
+      inp.focus();
+      inp.setSelectionRange(inp.value.length, inp.value.length);
+    });
+
+    const stFilter = document.getElementById('entityStatusFilter');
+    if (stFilter) {
+      stFilter.addEventListener('change', (e) => {
+        ADMIN_STATE.statusFilter = e.target.value;
+        renderEntityTable(entity);
+      });
+    }
+
+    document.getElementById('addNewEntityBtn').addEventListener('click', () => openEntityForm(entity, null));
+    adminContent.querySelectorAll('[data-edit-id]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const row = rows.find((x) => x.id === btn.dataset.editId);
+        if (row) openEntityForm(entity, row);
+      });
+    });
+    adminContent.querySelectorAll('[data-del-id]').forEach((btn) => {
+      btn.addEventListener('click', () => handleDelete(entity, btn.dataset.delId));
+    });
+  }
+
+  function openEntityForm(entity, existingRow) {
+    const schema = ENTITY_SCHEMAS[entity];
+    const isEdit = Boolean(existingRow);
+
+    const fieldsHtml = schema.fields.map((f) => {
+      const val = existingRow && existingRow[f.name] !== undefined ? existingRow[f.name] : '';
+      const fullCls = f.full ? 'full' : '';
+      const reqAttr = f.required && !(isEdit && f.type === 'password') ? 'required' : '';
+
+      if (f.type === 'textarea') {
+        return `<div class="form-group ${fullCls}"><label>${escapeHtml(f.label)}</label><textarea name="${f.name}" class="input-control" ${reqAttr}>${escapeHtml(val)}</textarea></div>`;
+      }
+      if (f.type === 'select') {
+        return `<div class="form-group ${fullCls}"><label>${escapeHtml(f.label)}</label><select name="${f.name}" class="input-control" ${reqAttr}>
+          ${f.options.map((opt) => `<option value="${escapeHtml(opt)}" ${String(val) === opt ? 'selected' : ''}>${escapeHtml(opt)}</option>`).join('')}
+        </select></div>`;
+      }
+      if (f.type === 'relation') {
+        const relRows = ADMIN_STATE.data[f.relEntity] || [];
+        return `<div class="form-group ${fullCls}"><label>${escapeHtml(f.label)}</label><select name="${f.name}" class="input-control" ${reqAttr}>
+          <option value="">-- Pilih --</option>
+          ${relRows.map((rr) => `<option value="${escapeHtml(rr.id)}" ${String(val) === String(rr.id) ? 'selected' : ''}>${escapeHtml(rr[f.relLabel] || rr.id)}</option>`).join('')}
+        </select></div>`;
+      }
+      if (f.type === 'image') {
+        return `
+          <div class="form-group ${fullCls}">
+            <label>${escapeHtml(f.label)}</label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <input type="url" name="${f.name}" id="imgUrl_${f.name}" class="input-control" style="flex:1" placeholder="https://..." value="${escapeHtml(val)}" ${reqAttr}>
+              <label class="btn btn-outline" style="padding:8px 14px;min-height:42px;cursor:pointer">
+                📤 Upload ke Drive
+                <input type="file" accept="image/*" data-upload-target="imgUrl_${f.name}" style="display:none">
+              </label>
+            </div>
+          </div>
+        `;
+      }
+      return `<div class="form-group ${fullCls}"><label>${escapeHtml(f.label)}</label><input type="${f.type || 'text'}" step="any" name="${f.name}" class="input-control" value="${escapeHtml(f.type === 'password' ? '' : val)}" ${reqAttr}></div>`;
+    }).join('');
+
+    openModal((isEdit ? 'Edit ' : 'Tambah ') + schema.label, `
+      <form id="entityCrudForm">
+        <div class="form-grid">${fieldsHtml}</div>
+        <div id="formPreviewBox" class="info-panel" style="margin-top:16px" hidden></div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:18px;flex-wrap:wrap">
+          <button type="button" id="previewFormBtn" class="btn btn-outline">👁️ Preview</button>
+          <button type="submit" id="saveFormBtn" class="btn btn-berry">💾 Simpan ke Google Sheets</button>
+        </div>
+      </form>
+    `);
+
+    const form = document.getElementById('entityCrudForm');
+
+    // Handler upload gambar ke Google Drive
+    form.querySelectorAll('input[type="file"][data-upload-target]').forEach((fileInp) => {
+      fileInp.addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        if (file.size > (window.GREENPEDIA_CONFIG.MAX_IMAGE_SIZE_BYTES || 3145728)) {
+          showToast('Ukuran gambar maksimal 3 MB.', 'error');
+          return;
+        }
+        showToast('Mengunggah gambar ke Google Drive...', 'info');
+        const reader = new FileReader();
+        reader.onload = async () => {
+          try {
+            const up = await API.postRequest({
+              action: 'uploadImage',
+              token: API.getToken(),
+              fileName: file.name,
+              mimeType: file.type,
+              base64Data: reader.result
+            });
+            document.getElementById(fileInp.dataset.uploadTarget).value = up.data.url;
+            showToast('Gambar berhasil diunggah ke Google Drive.');
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        };
+        reader.readAsDataURL(file);
+      });
+    });
+
+    // Preview sebelum publikasi
+    document.getElementById('previewFormBtn').addEventListener('click', () => {
+      const fd = new FormData(form);
+      const box = document.getElementById('formPreviewBox');
+      let html = '<strong>Pratinjau Data:</strong><ul style="margin:8px 0 0;padding-left:18px">';
+      for (const [k, v] of fd.entries()) {
+        if (v) html += `<li><strong>${escapeHtml(k)}:</strong> ${escapeHtml(String(v).slice(0, 180))}</li>`;
+      }
+      html += '</ul>';
+      box.innerHTML = html;
+      box.hidden = false;
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const saveBtn = document.getElementById('saveFormBtn');
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Menyimpan...';
+
+      const payload = {};
+      new FormData(form).forEach((v, k) => { payload[k] = v; });
+
+      try {
+        if (isEdit) {
+          await API.postRequest({ action: 'updateEntity', token: API.getToken(), entity, id: existingRow.id, payload });
+        } else {
+          await API.postRequest({ action: 'createEntity', token: API.getToken(), entity, payload });
+        }
+        API.invalidatePublicCache();
+        closeModal();
+        showToast('Data ' + schema.label + ' berhasil disimpan.');
+        await loadAdminData();
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = '💾 Simpan ke Google Sheets';
+      }
+    });
+  }
+
+  async function handleDelete(entity, id) {
+    if (!confirm('Yakin ingin menghapus data ini secara permanen dari Google Sheets?')) return;
+    try {
+      await API.postRequest({ action: 'deleteEntity', token: API.getToken(), entity, id });
+      API.invalidatePublicCache();
+      showToast('Data berhasil dihapus.');
+      await loadAdminData();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  }
+
+  function openChangePasswordModal() {
+    openModal('Ubah Password Admin', `
+      <form id="changePwdForm">
+        <div class="form-group" style="margin-bottom:12px">
+          <label>Password Lama</label>
+          <input type="password" name="oldPassword" class="input-control" required>
+        </div>
+        <div class="form-group" style="margin-bottom:16px">
+          <label>Password Baru (minimal 8 karakter)</label>
+          <input type="password" name="newPassword" class="input-control" minlength="8" required>
+        </div>
+        <button type="submit" class="btn btn-berry">Perbarui Password</button>
+      </form>
+    `);
+    document.getElementById('changePwdForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      try {
+        await API.postRequest({
+          action: 'changePassword',
+          token: API.getToken(),
+          oldPassword: fd.get('oldPassword'),
+          newPassword: fd.get('newPassword')
+        });
+        closeModal();
+        showToast('Password berhasil diperbarui.');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+  }
+
+  init();
+})();

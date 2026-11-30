@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="GREENPEDIA – Ensiklopedia Digital Tanaman, Panduan Budidaya, Multimedia Edukasi, dan Jurnal Pertumbuhan Tanaman.">
+  <title>GREENPEDIA – Ensiklopedia Digital Tanaman</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <div id="dataSourceBar" class="data-source-bar" hidden></div>
+
+  <header class="site-header">
+    <div class="container navbar">
+      <a href="#beranda" class="brand" data-nav="beranda">
+        <span class="brand-logo" aria-hidden="true">🌱</span>
+        <span>GREENPEDIA</span>
+      </a>
+
+      <button class="mobile-toggle" id="mobileToggle" aria-label="Buka menu navigasi" aria-expanded="false">☰</button>
+
+      <ul class="nav-links" id="navLinks">
+        <li><a href="#beranda" class="nav-link active" data-nav="beranda">Beranda</a></li>
+        <li><a href="#ensiklopedia" class="nav-link" data-nav="ensiklopedia">Ensiklopedia Tanaman</a></li>
+        <li><a href="#budidaya" class="nav-link" data-nav="budidaya">Panduan Budidaya</a></li>
+        <li><a href="#multimedia" class="nav-link" data-nav="multimedia">Galeri Multimedia</a></li>
+        <li><a href="#artikel" class="nav-link" data-nav="artikel">Artikel &amp; Pengetahuan</a></li>
+        <li><a href="#tentang" class="nav-link" data-nav="tentang">Tentang Aplikasi</a></li>
+      </ul>
+
+      <div class="nav-actions">
+        <a href="admin.html" class="btn-admin-entry" title="Buka Dashboard Admin & Jurnal Tanaman">
+          🔐 Admin &amp; Jurnal
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="appRoot" class="container" aria-live="polite">
+    <div class="section">
+      <div class="info-panel">Memuat data GREENPEDIA...</div>
+    </div>
+  </main>
+
+  <div class="modal-backdrop" id="publicModal" role="dialog" aria-modal="true" aria-labelledby="publicModalTitle">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="publicModalTitle" style="margin:0;color:var(--green-dark)">Detail</h3>
+        <button class="btn-close" id="publicModalClose" aria-label="Tutup dialog">✕</button>
+      </div>
+      <div id="publicModalBody"></div>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div>
+        <strong style="font-size:1.15rem;color:#fff">🌱 GREENPEDIA</strong>
+        <p style="margin:6px 0 0;font-size:0.9rem;opacity:0.85" id="footerSubtitle">
+          Ensiklopedia Digital Tanaman &amp; Jurnal Pertumbuhan – Literasi Botani &amp; KKA SMA
+        </p>
+      </div>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:0.9rem">
+        <a href="#ensiklopedia" style="color:#d8f3dc">Ensiklopedia</a>
+        <a href="#budidaya" style="color:#d8f3dc">Panduan Budidaya</a>
+        <a href="#multimedia" style="color:#d8f3dc">Multimedia</a>
+        <a href="admin.html" style="color:#ffb3ba;font-weight:700">Dashboard Admin</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="assets/js/config.js"></script>
+  <script src="assets/data/seed-strawberry.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>

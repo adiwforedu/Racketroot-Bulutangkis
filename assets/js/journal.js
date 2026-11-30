@@ -1,0 +1,286 @@
+/**
+ * GREENPEDIA - Modul Khusus Jurnal Harian Pertumbuhan Tanaman
+ * Menggunakan data pengamatan aktual dari Google Sheets (bukan simulasi).
+ */
+window.GreenpediaJournal = (function () {
+  const API = window.GreenpediaAPI;
+  const { escapeHtml, sanitizeUrl } = API;
+
+  let JSTATE = {
+    filterPlant: '',
+    filterCode: '',
+    activeTab: 'riwayat' // riwayat | grafik | timeline | galeri
+  };
+
+  function calcAgeDays(plantingDate, obsDate) {
+    if (!plantingDate || !obsDate) return '';
+    const d1 = new Date(plantingDate);
+    const d2 = new Date(obsDate);
+    if (isNaN(d1.getTime()) || isNaN(d2.getTime())) return '';
+    const diff = Math.round((d2.getTime() - d1.getTime()) / (1000 * 60 * 60 * 24));
+    return diff >= 0 ? diff : 0;
+  }
+
+  function buildGrowthSvgChart(records, metricKey, title, unit, strokeColor) {
+    const valid = records
+      .filter((r) => r.observation_date && r[metricKey] !== '' && !isNaN(Number(r[metricKey])))
+      .sort((a, b) => String(a.observation_date).localeCompare(String(b.observation_date)));
+
+    if (valid.length === 0) {
+      return `<div class="chart-box"><p style="margin:0;color:var(--text-muted)">Belum ada data aktual untuk grafik ${escapeHtml(title)}. Tambahkan catatan jurnal terlebih dahulu.</p></div>`;
+    }
+
+    const width = 680;
+    const height = 250;
+    const padL = 48;
+    const padR = 24;
+    const padT = 28;
+    const padB = 42;
+    const innerW = width - padL - padR;
+    const innerH = height - padT - padB;
+
+    const values = valid.map((r) => Number(r[metricKey]));
+    const minVal = Math.min(0, ...values);
+    const maxVal = Math.max(...values, minVal + 1);
+
+    const points = valid.map((r, idx) => {
+      const x = valid.length === 1 ? padL + innerW / 2 : padL + (idx / (valid.length - 1)) * innerW;
+      const y = padT + innerH - ((Number(r[metricKey]) - minVal) / (maxVal - minVal)) * innerH;
+      return { x, y, val: Number(r[metricKey]), date: r.observation_date, code: r.plant_code || '' };
+    });
+
+    const polyStr = points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+
+    return `
+      <div class="chart-box">
+        <div style="font-weight:700;color:var(--green-dark);margin-bottom:8px">${escapeHtml(title)} (${escapeHtml(unit)}) — ${valid.length} Titik Data Aktual</div>
+        <svg viewBox="0 0 ${width} ${height}" style="width:100%;max-width:${width}px;height:auto;display:block">
+          <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + innerH}" stroke="#cbd5cf" stroke-width="1.5"/>
+          <line x1="${padL}" y1="${padT + innerH}" x2="${padL + innerW}" y2="${padT + innerH}" stroke="#cbd5cf" stroke-width="1.5"/>
+          <text x="${padL - 8}" y="${padT + 8}" text-anchor="end" font-size="11" fill="#52665c">${maxVal.toFixed(1)}</text>
+          <text x="${padL - 8}" y="${padT + innerH}" text-anchor="end" font-size="11" fill="#52665c">${minVal.toFixed(1)}</text>
+          ${points.length > 1 ? `<polyline fill="none" stroke="${strokeColor}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="${polyStr}"/>` : ''}
+          ${points.map((p) => `
+            <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="5" fill="${strokeColor}" stroke="#fff" stroke-width="2">
+              <title>${escapeHtml(p.date)} (${escapeHtml(p.code)}): ${p.val} ${escapeHtml(unit)}</title>
+            </circle>
+            <text x="${p.x.toFixed(1)}" y="${(p.y - 10).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="#1b4332">${p.val}</text>
+            <text x="${p.x.toFixed(1)}" y="${padT + innerH + 18}" text-anchor="middle" font-size="10" fill="#52665c">${escapeHtml(String(p.date).slice(5))}</text>
+          `).join('')}
+        </svg>
+      </div>
+    `;
+  }
+
+  function exportToCsv(records) {
+    if (!records.length) {
+      alert('Tidak ada data jurnal untuk diekspor.');
+      return;
+    }
+    const headers = [
+      'id', 'observation_date', 'plant_name', 'plant_code', 'planting_date',
+      'plant_age_days', 'plant_condition', 'height_cm', 'leaf_count',
+      'stem_leaf_condition', 'flower_fruit_condition', 'media_condition',
+      'watering_status', 'fertilizing_status', 'care_actions',
+      'pest_disease', 'issues_found', 'handling_actions', 'progress_notes', 'observer_name'
+    ];
+    const csvRows = [headers.join(',')];
+    records.forEach((r) => {
+      const row = headers.map((h) => `"${String(r[h] || '').replace(/"/g, '""')}"`);
+      csvRows.push(row.join(','));
+    });
+    const blob = new Blob(['\uFEFF' + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'jurnal-pertumbuhan-greenpedia-' + new Date().toISOString().slice(0, 10) + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function render(container, adminData, callbacks) {
+    const allJournals = (adminData.Plant_Journals || []).slice()
+      .sort((a, b) => String(b.observation_date || '').localeCompare(String(a.observation_date || '')));
+    const plants = adminData.Plants || [];
+
+    const plantNames = [...new Set(allJournals.map((j) => j.plant_name).filter(Boolean))];
+    const plantCodes = [...new Set(allJournals.map((j) => j.plant_code).filter(Boolean))];
+
+    const filtered = allJournals.filter((j) => {
+      const mPlant = !JSTATE.filterPlant || j.plant_name === JSTATE.filterPlant;
+      const mCode = !JSTATE.filterCode || j.plant_code === JSTATE.filterCode;
+      return mPlant && mCode;
+    });
+
+    // Ringkasan kondisi & perbandingan periode aktual
+    const chrono = filtered.slice().sort((a, b) => String(a.observation_date || '').localeCompare(String(b.observation_date || '')));
+    const firstRec = chrono[0] || null;
+    const lastRec = chrono[chrono.length - 1] || null;
+
+    let comparisonHtml = '<p style="margin:0;color:var(--text-muted)">Minimal diperlukan 2 catatan pengamatan untuk membandingkan perkembangan antarperiode.</p>';
+    if (firstRec && lastRec && chrono.length >= 2) {
+      const dh = (Number(lastRec.height_cm || 0) - Number(firstRec.height_cm || 0)).toFixed(1);
+      const dl = Number(lastRec.leaf_count || 0) - Number(firstRec.leaf_count || 0);
+      const dd = calcAgeDays(firstRec.observation_date, lastRec.observation_date);
+      comparisonHtml = `
+        <div class="stats-grid" style="margin-top:0">
+          <div class="stat-card"><div class="stat-icon">📅</div><div><div class="stat-value">${dd} Hari</div><div class="stat-label">${escapeHtml(firstRec.observation_date)} &rarr; ${escapeHtml(lastRec.observation_date)}</div></div></div>
+          <div class="stat-card"><div class="stat-icon">📏</div><div><div class="stat-value">${Number(dh) >= 0 ? '+' : ''}${dh} cm</div><div class="stat-label">Pertambahan Tinggi (${escapeHtml(firstRec.height_cm)} &rarr; ${escapeHtml(lastRec.height_cm)} cm)</div></div></div>
+          <div class="stat-card"><div class="stat-icon">🍃</div><div><div class="stat-value">${dl >= 0 ? '+' : ''}${dl} helai</div><div class="stat-label">Perubahan Jumlah Daun (${escapeHtml(firstRec.leaf_count)} &rarr; ${escapeHtml(lastRec.leaf_count)})</div></div></div>
+          <div class="stat-card"><div class="stat-icon">💚</div><div><div class="stat-value">${escapeHtml(lastRec.plant_condition || '-')}</div><div class="stat-label">Kondisi Pengamatan Terakhir</div></div></div>
+        </div>
+      `;
+    } else if (lastRec) {
+      comparisonHtml = `<p style="margin:0">Pengamatan terbaru (${escapeHtml(lastRec.observation_date)}): Kondisi <strong>${escapeHtml(lastRec.plant_condition || '-')}</strong>, Tinggi <strong>${escapeHtml(lastRec.height_cm || 0)} cm</strong>, Jumlah daun <strong>${escapeHtml(lastRec.leaf_count || 0)}</strong>.</p>`;
+    }
+
+    let tabBody = '';
+    if (JSTATE.activeTab === 'riwayat') {
+      tabBody = filtered.length ? `
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Tanggal</th>
+                <th>Tanaman &amp; Kode</th>
+                <th>Umur</th>
+                <th>Kondisi</th>
+                <th>Tinggi / Daun</th>
+                <th>Perawatan &amp; Catatan</th>
+                <th class="no-print">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filtered.map((r) => `
+                <tr>
+                  <td style="white-space:nowrap"><strong>${escapeHtml(r.observation_date)}</strong></td>
+                  <td><strong>${escapeHtml(r.plant_name)}</strong><br><small style="color:var(--text-muted)">${escapeHtml(r.plant_code || '-')}</small></td>
+                  <td>${r.plant_age_days !== '' ? escapeHtml(r.plant_age_days) + ' hr' : '-'}</td>
+                  <td><span class="badge">${escapeHtml(r.plant_condition || '-')}</span></td>
+                  <td>${escapeHtml(r.height_cm || 0)} cm<br><small>${escapeHtml(r.leaf_count || 0)} daun</small></td>
+                  <td style="max-width:260px">
+                    <small><strong>Siram:</strong> ${escapeHtml(r.watering_status || '-')} | <strong>Pupuk:</strong> ${escapeHtml(r.fertilizing_status || '-')}</small><br>
+                    <small>${escapeHtml(r.progress_notes || '')}</small>
+                  </td>
+                  <td class="no-print">
+                    <div class="action-btns">
+                      <button class="btn-sm edit" data-jedit="${escapeHtml(r.id)}">Edit</button>
+                      <button class="btn-sm del" data-jdel="${escapeHtml(r.id)}">Hapus</button>
+                    </div>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      ` : '<p style="color:var(--text-muted)">Belum ada catatan jurnal pengamatan. Klik "+ Catat Jurnal Baru" untuk memulai dokumentasi aktual.</p>';
+    } else if (JSTATE.activeTab === 'grafik') {
+      tabBody = `
+        <div style="display:grid;gap:18px">
+          ${buildGrowthSvgChart(filtered, 'height_cm', 'Grafik Pertumbuhan Tinggi Tanaman', 'cm', '#2d6a4f')}
+          ${buildGrowthSvgChart(filtered, 'leaf_count', 'Grafik Perkembangan Jumlah Daun', 'helai', '#e63946')}
+        </div>
+      `;
+    } else if (JSTATE.activeTab === 'timeline') {
+      tabBody = filtered.length ? `
+        <div class="timeline-list">
+          ${filtered.map((r) => `
+            <div class="timeline-item">
+              <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
+                <strong>📅 ${escapeHtml(r.observation_date)} — ${escapeHtml(r.plant_name)} (${escapeHtml(r.plant_code || '-')})</strong>
+                <span class="badge">${escapeHtml(r.plant_condition)} • Umur ${escapeHtml(r.plant_age_days || '-')} hari</span>
+              </div>
+              <p style="margin:8px 0 4px;font-size:0.9rem">Tinggi: <strong>${escapeHtml(r.height_cm || 0)} cm</strong> | Daun: <strong>${escapeHtml(r.leaf_count || 0)} helai</strong> | Media: ${escapeHtml(r.media_condition || '-')}</p>
+              ${r.pest_disease ? `<p style="margin:4px 0;font-size:0.88rem;color:var(--berry-red)">⚠️ Gangguan: ${escapeHtml(r.pest_disease)} — Penanganan: ${escapeHtml(r.handling_actions || '-')}</p>` : ''}
+              <p style="margin:4px 0 0;font-size:0.9rem;color:var(--text-muted)">${escapeHtml(r.progress_notes || '')}</p>
+            </div>
+          `).join('')}
+        </div>
+      ` : '<p style="color:var(--text-muted)">Belum ada data timeline.</p>';
+    } else {
+      const withPhotos = filtered.filter((r) => sanitizeUrl(r.photo_url));
+      tabBody = withPhotos.length ? `
+        <div class="grid-3">
+          ${withPhotos.map((r) => `
+            <article class="card">
+              <div class="card-media"><img src="${sanitizeUrl(r.photo_url)}" alt="${escapeHtml(r.plant_name)}" loading="lazy"></div>
+              <div class="card-body">
+                <span class="badge">${escapeHtml(r.observation_date)}</span>
+                <h4 class="card-title" style="font-size:1rem">${escapeHtml(r.plant_name)} (${escapeHtml(r.plant_code || '-')})</h4>
+                <p class="card-text">${escapeHtml(r.progress_notes || r.plant_condition || '')}</p>
+              </div>
+            </article>
+          `).join('')}
+        </div>
+      ` : '<p style="color:var(--text-muted)">Belum ada dokumentasi foto perkembangan yang tersimpan.</p>';
+    }
+
+    container.innerHTML = `
+      <div class="admin-card no-print" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px">
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+          <select id="jFilterPlant" class="input-control">
+            <option value="">Semua Tanaman (${plantNames.length})</option>
+            ${plantNames.map((n) => `<option value="${escapeHtml(n)}" ${JSTATE.filterPlant === n ? 'selected' : ''}>${escapeHtml(n)}</option>`).join('')}
+          </select>
+          <select id="jFilterCode" class="input-control">
+            <option value="">Semua Kode Tanaman (${plantCodes.length})</option>
+            ${plantCodes.map((c) => `<option value="${escapeHtml(c)}" ${JSTATE.filterCode === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+          </select>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+          <button id="jExportCsvBtn" class="btn btn-outline" style="padding:9px 15px;min-height:40px">📥 Ekspor CSV</button>
+          <button id="jPrintPdfBtn" class="btn btn-outline" style="padding:9px 15px;min-height:40px">🖨️ Cetak / PDF</button>
+          <button id="jAddBtn" class="btn btn-berry" style="padding:9px 18px;min-height:40px">+ Catat Jurnal Baru</button>
+        </div>
+      </div>
+
+      <div class="admin-card">
+        <h3 style="margin-top:0;color:var(--green-dark)">📈 Ringkasan &amp; Perbandingan Perkembangan Aktual</h3>
+        ${comparisonHtml}
+      </div>
+
+      <div class="tabs no-print">
+        <button class="tab-btn ${JSTATE.activeTab === 'riwayat' ? 'active' : ''}" data-jtab="riwayat">📋 Riwayat Pengamatan (${filtered.length})</button>
+        <button class="tab-btn ${JSTATE.activeTab === 'grafik' ? 'active' : ''}" data-jtab="grafik">📊 Grafik Pertumbuhan</button>
+        <button class="tab-btn ${JSTATE.activeTab === 'timeline' ? 'active' : ''}" data-jtab="timeline">🕒 Timeline Perkembangan</button>
+        <button class="tab-btn ${JSTATE.activeTab === 'galeri' ? 'active' : ''}" data-jtab="galeri">📸 Galeri Foto</button>
+      </div>
+
+      <div class="admin-card">
+        ${tabBody}
+      </div>
+    `;
+
+    document.getElementById('jFilterPlant').addEventListener('change', (e) => {
+      JSTATE.filterPlant = e.target.value;
+      render(container, adminData, callbacks);
+    });
+    document.getElementById('jFilterCode').addEventListener('change', (e) => {
+      JSTATE.filterCode = e.target.value;
+      render(container, adminData, callbacks);
+    });
+    document.getElementById('jExportCsvBtn').addEventListener('click', () => exportToCsv(filtered));
+    document.getElementById('jPrintPdfBtn').addEventListener('click', () => window.print());
+    document.getElementById('jAddBtn').addEventListener('click', () => callbacks.openCreateJournal(plants));
+
+    container.querySelectorAll('[data-jtab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        JSTATE.activeTab = btn.dataset.jtab;
+        render(container, adminData, callbacks);
+      });
+    });
+    container.querySelectorAll('[data-jedit]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const rec = allJournals.find((x) => x.id === btn.dataset.jedit);
+        if (rec) callbacks.openEditJournal(rec, plants);
+      });
+    });
+    container.querySelectorAll('[data-jdel]').forEach((btn) => {
+      btn.addEventListener('click', () => callbacks.deleteJournal(btn.dataset.jdel));
+    });
+  }
+
+  return { render, calcAgeDays };
+})();
