@@ -1,9 +1,9 @@
-/**
- * GREENPEDIA - Modul Khusus Jurnal Harian Pertumbuhan Tanaman
+﻿/**
+ * ROCKETROOT - Modul Khusus Jurnal Harian Pertumbuhan Tanaman
  * Menggunakan data pengamatan aktual dari Google Sheets (bukan simulasi).
  */
-window.GreenpediaJournal = (function () {
-  const API = window.GreenpediaAPI;
+window.RocketrootJournal = (function () {
+  const API = window.RocketrootAPI;
   const { escapeHtml, sanitizeUrl } = API;
 
   let JSTATE = {
@@ -93,7 +93,7 @@ window.GreenpediaJournal = (function () {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'jurnal-pertumbuhan-greenpedia-' + new Date().toISOString().slice(0, 10) + '.csv';
+    a.download = 'jurnal-pertumbuhan-rocketroot-' + new Date().toISOString().slice(0, 10) + '.csv';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

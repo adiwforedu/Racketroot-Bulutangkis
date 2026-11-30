@@ -1,6 +1,6 @@
-# Template Database Google Sheets – GREENPEDIA
+﻿# Template Database Google Sheets – ROCKETROOT
 
-Database GREENPEDIA menggunakan **12 Sheet** terrelasi di Google Sheets. Anda dapat membuat struktur ini secara otomatis dengan menjalankan fungsi `setupGreenpediaDatabase()` di Google Apps Script (`backend/Code.gs`), atau membuatnya secara manual dengan nama sheet dan nama kolom persis seperti di bawah ini.
+Database ROCKETROOT menggunakan **12 Sheet** terrelasi di Google Sheets. Anda dapat membuat struktur ini secara otomatis dengan menjalankan fungsi `setupRocketrootDatabase()` di Google Apps Script (`backend/Code.gs`), atau membuatnya secara manual dengan nama sheet dan nama kolom persis seperti di bawah ini.
 
 > **Catatan Penting:** Nama sheet dan nama header kolom (baris ke-1) bersifat *case-sensitive* dan harus sama persis.
 

@@ -1,21 +1,21 @@
-/**
- * GREENPEDIA - Klien API Terpusat & Utilitas Keamanan
+﻿/**
+ * ROCKETROOT - Klien API Terpusat & Utilitas Keamanan
  */
-window.GreenpediaAPI = (function () {
-  const CFG = window.GREENPEDIA_CONFIG || {};
-  const TOKEN_KEY = 'greenpedia_admin_token';
-  const USER_KEY = 'greenpedia_admin_user';
-  const CACHE_KEY = 'greenpedia_public_cache';
+window.RocketrootAPI = (function () {
+  const CFG = window.ROCKETROOT_CONFIG || {};
+  const TOKEN_KEY = 'rocketroot_admin_token';
+  const USER_KEY = 'rocketroot_admin_user';
+  const CACHE_KEY = 'rocketroot_public_cache';
 
   function getApiUrl() {
-    return (localStorage.getItem('greenpedia_api_url') || CFG.API_URL || '').trim();
+    return (localStorage.getItem('rocketroot_api_url') || CFG.API_URL || '').trim();
   }
 
   function setApiUrl(url) {
     if (url && url.trim()) {
-      localStorage.setItem('greenpedia_api_url', url.trim());
+      localStorage.setItem('rocketroot_api_url', url.trim());
     } else {
-      localStorage.removeItem('greenpedia_api_url');
+      localStorage.removeItem('rocketroot_api_url');
     }
     sessionStorage.removeItem(CACHE_KEY);
   }
@@ -172,8 +172,8 @@ window.GreenpediaAPI = (function () {
 
   async function getPublicBootstrap(forceRefresh) {
     if (!hasApiUrl()) {
-      if (CFG.ENABLE_LOCAL_SEED_FALLBACK && window.GREENPEDIA_SEED) {
-        return { source: 'local-seed', data: window.GREENPEDIA_SEED };
+      if (CFG.ENABLE_LOCAL_SEED_FALLBACK && window.ROCKETROOT_SEED) {
+        return { source: 'local-seed', data: window.ROCKETROOT_SEED };
       }
       throw new Error('URL API Google Apps Script belum diatur.');
     }
@@ -192,8 +192,8 @@ window.GreenpediaAPI = (function () {
       sessionStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), data: resp.data }));
       return { source: 'gas-live', data: resp.data };
     } catch (err) {
-      if (CFG.ENABLE_LOCAL_SEED_FALLBACK && window.GREENPEDIA_SEED) {
-        return { source: 'local-seed-fallback', error: err.message, data: window.GREENPEDIA_SEED };
+      if (CFG.ENABLE_LOCAL_SEED_FALLBACK && window.ROCKETROOT_SEED) {
+        return { source: 'local-seed-fallback', error: err.message, data: window.ROCKETROOT_SEED };
       }
       throw err;
     }

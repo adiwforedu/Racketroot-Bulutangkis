@@ -1,8 +1,8 @@
-/**
- * GREENPEDIA - Aplikasi Publik (SPA Hash Router & Renderer Dinamis)
+﻿/**
+ * ROCKETROOT - Aplikasi Publik (SPA Hash Router & Renderer Dinamis)
  */
 (function () {
-  const API = window.GreenpediaAPI;
+  const API = window.RocketrootAPI;
   const { escapeHtml, sanitizeUrl, formatMultilineHtml, resolveVideoEmbed } = API;
 
   let STATE = {
@@ -49,7 +49,7 @@
 
   function applyDynamicChrome() {
     const s = (STATE.data && STATE.data.settings) || {};
-    const siteTitle = s.site_title || 'GREENPEDIA';
+    const siteTitle = s.site_title || 'ROCKETROOT';
     const brandIcon = s.brand_icon || '🌱';
     const greeting = s.topbar_greeting || ('Selamat Datang di ' + siteTitle);
     const subtitle = s.site_subtitle || 'Ensiklopedia Digital Tanaman & Edukasi Botani';
@@ -198,7 +198,7 @@
 
   function updateTopbarHeader(title, sub) {
     const s = (STATE.data && STATE.data.settings) || {};
-    const siteTitle = s.site_title || 'GREENPEDIA';
+    const siteTitle = s.site_title || 'ROCKETROOT';
     const topTitleEl = document.getElementById('topbarTitle');
     const topSubEl = document.getElementById('topbarSub');
     if (topTitleEl) topTitleEl.textContent = title || s.topbar_greeting || ('Selamat Datang di ' + siteTitle);
@@ -208,7 +208,7 @@
   function render() {
     if (!STATE.data) return;
     const s = STATE.data.settings || {};
-    const siteTitle = s.site_title || 'GREENPEDIA';
+    const siteTitle = s.site_title || 'ROCKETROOT';
 
     switch (STATE.currentView) {
       case 'beranda':
@@ -280,7 +280,7 @@
         <div class="plantify-stats-card">
           <div style="display:flex;justify-content:space-between;align-items:center">
             <strong style="font-size:1.05rem">Statistik Koleksi</strong>
-            <span style="font-size:0.78rem;font-weight:700;opacity:0.8">GREENPEDIA</span>
+            <span style="font-size:0.78rem;font-weight:700;opacity:0.8">ROCKETROOT</span>
           </div>
           <div class="lime-stats-nums">
             <div class="lime-stat-item">
@@ -797,7 +797,7 @@
   // 6. TENTANG APLIKASI
   function renderTentang() {
     const s = STATE.data.settings || {};
-    const siteTitle = s.site_title || 'GREENPEDIA';
+    const siteTitle = s.site_title || 'ROCKETROOT';
     const aboutTitle = s.about_title || ('Tentang ' + siteTitle);
     const refs = STATE.data.references || [];
     appRoot.innerHTML = `

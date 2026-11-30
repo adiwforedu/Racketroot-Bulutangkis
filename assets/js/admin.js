@@ -1,8 +1,8 @@
-/**
- * GREENPEDIA - Dashboard Admin & Pengelola CRUD Lengkap
+﻿/**
+ * ROCKETROOT - Dashboard Admin & Pengelola CRUD Lengkap
  */
 (function () {
-  const API = window.GreenpediaAPI;
+  const API = window.RocketrootAPI;
   const { escapeHtml, sanitizeUrl } = API;
 
   let ADMIN_STATE = {
@@ -349,7 +349,7 @@
       const f = rows.find((r) => r.setting_key === k);
       return (f && f.setting_value) ? f.setting_value : def;
     };
-    const siteTitle = getS('site_title', 'GREENPEDIA');
+    const siteTitle = getS('site_title', 'ROCKETROOT');
     const brandIcon = getS('brand_icon', '🌱');
 
     const adminBrandEl = document.querySelector('.admin-brand');
@@ -362,7 +362,7 @@
     }
     const u = ADMIN_STATE.user || {};
     const rawName = u.fullName || u.username || 'Admin';
-    const dynamicName = rawName.replace(/greenpedia/gi, siteTitle);
+    const dynamicName = rawName.replace(/rocketroot/gi, siteTitle);
     adminUserBadge.textContent = `Masuk sebagai: ${dynamicName} (Peran: ${u.role || 'admin'})`;
     document.title = `Dashboard Admin – ${siteTitle}`;
   }
@@ -393,7 +393,7 @@
     }
     if (sec === 'Plant_Journals') {
       sectionHeading.textContent = 'Jurnal Pertumbuhan Tanaman';
-      window.GreenpediaJournal.render(adminContent, ADMIN_STATE.data, {
+      window.RocketrootJournal.render(adminContent, ADMIN_STATE.data, {
         openCreateJournal: (plants) => openEntityForm('Plant_Journals', null, plants),
         openEditJournal: (rec, plants) => openEntityForm('Plant_Journals', rec, plants),
         deleteJournal: (id) => handleDelete('Plant_Journals', id)
@@ -462,7 +462,7 @@
         <form id="brandSettingsForm" class="form-grid">
           <div class="form-group">
             <label>Nama Brand (Sidebar Publik &amp; Portal Admin)</label>
-            <input type="text" name="site_title" class="input-control" value="${escapeHtml(getVal('site_title', 'GREENPEDIA'))}" required>
+            <input type="text" name="site_title" class="input-control" value="${escapeHtml(getVal('site_title', 'ROCKETROOT'))}" required>
           </div>
           <div class="form-group">
             <label>Ikon Brand (Emoji)</label>
@@ -470,7 +470,7 @@
           </div>
           <div class="form-group">
             <label>Judul Sambutan (Topbar)</label>
-            <input type="text" name="topbar_greeting" class="input-control" value="${escapeHtml(getVal('topbar_greeting', 'Selamat Datang di GREENPEDIA'))}" required>
+            <input type="text" name="topbar_greeting" class="input-control" value="${escapeHtml(getVal('topbar_greeting', 'Selamat Datang di ROCKETROOT'))}" required>
           </div>
           <div class="form-group">
             <label>Subjudul (Topbar)</label>
@@ -478,7 +478,7 @@
           </div>
           <div class="form-group full">
             <label>Teks Footer Halaman Publik (kosongkan untuk otomatis memakai Brand + Subjudul)</label>
-            <input type="text" name="footer_text" class="input-control" value="${escapeHtml(getVal('footer_text', ''))}" placeholder="🌱 GREENPEDIA • Ensiklopedia Digital Tanaman & Jurnal Pertumbuhan">
+            <input type="text" name="footer_text" class="input-control" value="${escapeHtml(getVal('footer_text', ''))}" placeholder="🌱 ROCKETROOT • Ensiklopedia Digital Tanaman & Jurnal Pertumbuhan">
           </div>
           <div class="form-group">
             <label>Judul Kartu Bawah Sidebar</label>
@@ -503,7 +503,7 @@
         <form id="aboutSettingsForm" class="form-grid">
           <div class="form-group">
             <label>Judul Halaman Tentang</label>
-            <input type="text" name="about_title" class="input-control" value="${escapeHtml(getVal('about_title', 'Tentang ' + getVal('site_title', 'GREENPEDIA')))}" required>
+            <input type="text" name="about_title" class="input-control" value="${escapeHtml(getVal('about_title', 'Tentang ' + getVal('site_title', 'ROCKETROOT')))}" required>
           </div>
           <div class="form-group">
             <label>Institusi / Profil Pengembang</label>
@@ -704,7 +704,7 @@
       heroBgUpload.addEventListener('change', (e) => {
         const file = e.target.files[0];
         if (!file) return;
-        if (file.size > (window.GREENPEDIA_CONFIG.MAX_IMAGE_SIZE_BYTES || 3145728)) {
+        if (file.size > (window.ROCKETROOT_CONFIG.MAX_IMAGE_SIZE_BYTES || 3145728)) {
           showToast('Ukuran gambar maksimal 3 MB.', 'error');
           return;
         }
@@ -939,7 +939,7 @@
       fileInp.addEventListener('change', async (e) => {
         const file = e.target.files[0];
         if (!file) return;
-        if (file.size > (window.GREENPEDIA_CONFIG.MAX_IMAGE_SIZE_BYTES || 3145728)) {
+        if (file.size > (window.ROCKETROOT_CONFIG.MAX_IMAGE_SIZE_BYTES || 3145728)) {
           showToast('Ukuran gambar maksimal 3 MB.', 'error');
           return;
         }

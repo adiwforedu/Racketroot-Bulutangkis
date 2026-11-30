@@ -1,4 +1,4 @@
-# Panduan Instalasi, Deployment, & Penggunaan GREENPEDIA
+﻿# Panduan Instalasi, Deployment, & Penggunaan ROCKETROOT
 
 Dokumen ini menjelaskan langkah demi langkah menghubungkan **Google Sheets + Google Apps Script** sebagai backend, meng-host frontend di **GitHub Pages**, mengonfigurasi URL API, serta menggunakan **Dashboard Admin & Jurnal Pertumbuhan Tanaman**.
 
@@ -6,15 +6,15 @@ Dokumen ini menjelaskan langkah demi langkah menghubungkan **Google Sheets + Goo
 
 ## 1. Deployment Backend (Google Sheets & Google Apps Script)
 
-1. Buka [Google Sheets](https://sheets.google.com) dan buat spreadsheet baru bernama **`GREENPEDIA_Database`**.
+1. Buka [Google Sheets](https://sheets.google.com) dan buat spreadsheet baru bernama **`ROCKETROOT_Database`**.
 2. Pada menu atas Google Sheets, klik **Extensions (Ekstensi) → Apps Script**.
 3. Hapus kode bawaan di `Code.gs`, lalu salin seluruh isi file [`backend/Code.gs`](../backend/Code.gs) ke editor Apps Script tersebut dan simpan (**Ctrl+S**).
 4. **Jalankan Setup Database Otomatis (Sekali Saja):**
-   - Pada toolbar editor Apps Script, pilih fungsi **`setupGreenpediaDatabase`** lalu klik **Run**.
-   - Berikan izin (*Review Permissions → Allow*) agar script dapat membuat 12 sheet, folder Google Drive (`GREENPEDIA_Media` & `GREENPEDIA_Backups`), serta mengisi data awal tanaman **Stroberi** dan akun admin default.
+   - Pada toolbar editor Apps Script, pilih fungsi **`setupRocketrootDatabase`** lalu klik **Run**.
+   - Berikan izin (*Review Permissions → Allow*) agar script dapat membuat 12 sheet, folder Google Drive (`ROCKETROOT_Media` & `ROCKETROOT_Backups`), serta mengisi data awal tanaman **Stroberi** dan akun admin default.
    - Buka **Execution Log** di bagian bawah editor untuk melihat informasi:
      - Username awal: `admin`
-     - Password sementara: `Greenpedia@2026!` *(wajib segera diganti setelah login pertama!)*.
+     - Password sementara: `Rocketroot@2026!` *(wajib segera diganti setelah login pertama!)*.
 5. **Deploy sebagai Web App:**
    - Klik **Deploy → New deployment**.
    - Pilih tipe **Web app**.
@@ -26,11 +26,11 @@ Dokumen ini menjelaskan langkah demi langkah menghubungkan **Google Sheets + Goo
 
 ## 2. Hosting Frontend di GitHub Pages
 
-1. Buat repository baru di GitHub (misalnya `greenpedia`).
-2. Unggah seluruh isi folder `greenpedia/` (pastikan `index.html` dan `admin.html` berada di root folder yang dipublikasikan oleh GitHub Pages).
+1. Buat repository baru di GitHub (misalnya `rocketroot`).
+2. Unggah seluruh isi folder `rocketroot/` (pastikan `index.html` dan `admin.html` berada di root folder yang dipublikasikan oleh GitHub Pages).
 3. Buka **Settings → Pages** pada repository GitHub Anda.
 4. Pada **Source**, pilih branch `main` dan folder `/ (root)`, lalu klik **Save**.
-5. Tunggu 1–2 menit hingga situs aktif di `https://<username>.github.io/greenpedia/`.
+5. Tunggu 1–2 menit hingga situs aktif di `https://<username>.github.io/rocketroot/`.
 
 > **Keamanan Repository Publik:** Jangan pernah menuliskan password admin, token, atau secret key ke dalam `config.js` atau file lain di GitHub.
 
@@ -46,7 +46,7 @@ Ada dua cara menghubungkan frontend ke Google Apps Script Web App:
 2. **Melalui Kode (`assets/js/config.js`):**
    - Jika ingin semua pengunjung publik otomatis terhubung ke Google Sheets Anda, isi nilai `API_URL` di `assets/js/config.js`:
      ```javascript
-     API_URL: localStorage.getItem('greenpedia_api_url') || 'https://script.google.com/macros/s/ID_ANDA/exec',
+     API_URL: localStorage.getItem('rocketroot_api_url') || 'https://script.google.com/macros/s/ID_ANDA/exec',
      ```
    - URL `/exec` ini aman ditaruh di `config.js` karena hanya berupa alamat endpoint publik, bukan kredensial.
 
@@ -55,7 +55,7 @@ Ada dua cara menghubungkan frontend ke Google Apps Script Web App:
 ## 4. Panduan Penggunaan Dashboard Admin
 
 1. **Login & Ganti Password:**
-   - Masuk ke `admin.html` menggunakan username `admin` dan password sementara `Greenpedia@2026!`.
+   - Masuk ke `admin.html` menggunakan username `admin` dan password sementara `Rocketroot@2026!`.
    - Pada menu **Ringkasan**, klik **Ubah Password Saya** untuk mengganti password default.
 2. **Peran Pengguna (RBAC):**
    - `superadmin`: Akses penuh ke seluruh 12 sheet, manajemen `Admin_Users`, `Settings`, dan tombol **Backup Sheets** ke Google Drive.
@@ -76,8 +76,8 @@ Ada dua cara menghubungkan frontend ke Google Apps Script Web App:
 
 ## 5. Catatan Keterbatasan Teknis & Solusi Arsitektur
 
-| Keterbatasan Platform | Solusi yang Diterapkan di GREENPEDIA |
+| Keterbatasan Platform | Solusi yang Diterapkan di ROCKETROOT |
 | :--- | :--- |
 | **GAS Web App tidak mendukung CORS preflight (`OPTIONS`)** untuk `application/json` | Frontend mengirim `POST` dengan `Content-Type: text/plain;charset=utf-8` (simple request tanpa preflight) dan `Code.gs` mem-parsing `JSON.parse(e.postData.contents)`. |
 | **GitHub Pages hanya melayani file statis** (tanpa backend server) | Seluruh autentikasi, hashing password (SHA-256 + salt), token sesi HMAC-SHA256, dan RBAC dijalankan di sisi server Google Apps Script. |
-| **Batas payload upload `POST` GAS** | Validasi ukuran gambar maksimal 3 MB di frontend dan backend sebelum disimpan ke folder `GREENPEDIA_Media` di Google Drive. |
+| **Batas payload upload `POST` GAS** | Validasi ukuran gambar maksimal 3 MB di frontend dan backend sebelum disimpan ke folder `ROCKETROOT_Media` di Google Drive. |
