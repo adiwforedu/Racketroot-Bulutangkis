@@ -1,4 +1,4 @@
-# ROCKETROOT – Ensiklopedia Digital Tanaman
+# GREENPEDIA – Ensiklopedia Digital Tanaman
 
 Platform edukasi interaktif berbasis web untuk mempelajari botani, klasifikasi ilmiah, morfologi, panduan budidaya, galeri multimedia, serta **Jurnal Harian Pertumbuhan Tanaman** secara dinamis.
 
