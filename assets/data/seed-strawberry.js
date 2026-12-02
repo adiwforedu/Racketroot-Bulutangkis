@@ -6,6 +6,7 @@
 window.RACKETROOT_SEED = {
   settings: {
     site_title: 'RACKETROOT',
+    brand_icon: 'assets/img/brand-logo.jpg',
     site_subtitle: 'Ensiklopedia Digital Tanaman & Jurnal Pertumbuhan',
     institution_name: 'Program Pendidikan Koding & Kecerdasan Artifisial (KKA) Jenjang SMA',
     about_purpose: 'RACKETROOT dikembangkan sebagai media pembelajaran interaktif berbasis web untuk menjembatani literasi sains biologi/botani dengan teknologi informasi dan kecerdasan artifisial bagi peserta didik SMA.'

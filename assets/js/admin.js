@@ -350,15 +350,19 @@
       return (f && f.setting_value) ? f.setting_value : def;
     };
     const siteTitle = getS('site_title', 'RACKETROOT');
-    const brandIcon = getS('brand_icon', '🌱');
+    const brandIcon = getS('brand_icon', 'assets/img/brand-logo.jpg');
+    const brandImgUrl = (API.normalizeImageUrl || API.sanitizeUrl)(brandIcon);
 
     const adminBrandEl = document.querySelector('.admin-brand');
     if (adminBrandEl) {
-      adminBrandEl.innerHTML = `<span>${escapeHtml(brandIcon)}</span><span>${escapeHtml(siteTitle)}</span>`;
+      const iconHtml = brandImgUrl
+        ? `<img src="${escapeHtml(brandImgUrl)}" alt="${escapeHtml(siteTitle)}" class="admin-brand-logo">`
+        : `<span>${escapeHtml(brandIcon)}</span>`;
+      adminBrandEl.innerHTML = `${iconHtml}<span>${escapeHtml(siteTitle)}</span>`;
     }
     const mobileBarTitle = document.querySelector('.mobile-admin-bar strong');
     if (mobileBarTitle) {
-      mobileBarTitle.textContent = `${brandIcon} ${siteTitle} Admin`;
+      mobileBarTitle.textContent = brandImgUrl ? `${siteTitle} Admin` : `${brandIcon} ${siteTitle} Admin`;
     }
     const u = ADMIN_STATE.user || {};
     const rawName = u.fullName || u.username || 'Admin';
@@ -467,8 +471,15 @@
             <input type="text" name="site_title" class="input-control" value="${escapeHtml(getVal('site_title', 'RACKETROOT'))}" required>
           </div>
           <div class="form-group">
-            <label>Ikon Brand (Emoji)</label>
-            <input type="text" name="brand_icon" class="input-control" value="${escapeHtml(getVal('brand_icon', '🌱'))}" placeholder="🌱">
+            <label>Logo / Ikon Brand (URL Gambar, Upload, atau Emoji)</label>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <span id="brandLogoPreviewWrap" class="brand-logo-preview-circle"></span>
+              <input type="text" name="brand_icon" id="brandIconInput" class="input-control" style="flex:1;min-width:150px" value="${escapeHtml(getVal('brand_icon', 'assets/img/brand-logo.jpg'))}" placeholder="assets/img/brand-logo.jpg atau URL gambar...">
+              <label class="btn btn-outline" style="padding:8px 12px;min-height:42px;cursor:pointer;white-space:nowrap">
+                📤 Upload Logo
+                <input type="file" accept="image/*" id="brandLogoUploadInput" style="display:none">
+              </label>
+            </div>
           </div>
           <div class="form-group">
             <label>Judul Sambutan (Topbar)</label>
@@ -672,7 +683,7 @@
       const fd = new FormData(e.target);
       try {
         await upsertSetting('site_title', fd.get('site_title'), 'Nama brand aplikasi');
-        await upsertSetting('brand_icon', fd.get('brand_icon'), 'Ikon emoji brand');
+        await upsertSetting('brand_icon', fd.get('brand_icon'), 'Logo / ikon brand (gambar atau emoji)');
         await upsertSetting('topbar_greeting', fd.get('topbar_greeting'), 'Judul sambutan topbar');
         await upsertSetting('site_subtitle', fd.get('site_subtitle'), 'Subjudul topbar');
         await upsertSetting('footer_text', fd.get('footer_text'), 'Teks footer halaman publik');
@@ -702,6 +713,52 @@
         showToast(err.message, 'error');
       }
     });
+
+    const brandIconInp = document.getElementById('brandIconInput');
+    const brandPreviewWrap = document.getElementById('brandLogoPreviewWrap');
+    const brandLogoUpload = document.getElementById('brandLogoUploadInput');
+    const updateBrandLogoPreview = (val) => {
+      if (!brandPreviewWrap) return;
+      const imgUrl = (API.normalizeImageUrl || API.sanitizeUrl)(val);
+      if (imgUrl) {
+        brandPreviewWrap.innerHTML = `<img src="${escapeHtml(imgUrl)}" alt="Logo">`;
+      } else {
+        brandPreviewWrap.textContent = String(val || '🌱').slice(0, 4);
+      }
+    };
+    if (brandIconInp) {
+      updateBrandLogoPreview(brandIconInp.value);
+      brandIconInp.addEventListener('input', () => updateBrandLogoPreview(brandIconInp.value));
+    }
+    if (brandLogoUpload) {
+      brandLogoUpload.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        if (file.size > (window.RACKETROOT_CONFIG.MAX_IMAGE_SIZE_BYTES || 3145728)) {
+          showToast('Ukuran gambar maksimal 3 MB.', 'error');
+          return;
+        }
+        showToast('Mengunggah logo brand ke Google Drive...', 'info');
+        const reader = new FileReader();
+        reader.onload = async () => {
+          try {
+            const up = await API.postRequest({
+              action: 'uploadImage',
+              token: API.getToken(),
+              fileName: file.name,
+              mimeType: file.type,
+              base64Data: reader.result
+            });
+            brandIconInp.value = up.data.url;
+            updateBrandLogoPreview(up.data.url);
+            showToast('Logo brand berhasil diunggah. Klik "Simpan Pengaturan Tampilan" untuk menerapkan.');
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        };
+        reader.readAsDataURL(file);
+      });
+    }
 
     const heroBgUpload = document.getElementById('heroBgUploadInput');
     if (heroBgUpload) {

@@ -50,16 +50,32 @@
     { id: 'tentang', label: 'Tentang Aplikasi', icon: 'ℹ️', target: 'tentang', group: 'PENGETAHUAN' }
   ];
 
+  function renderBrandLogoHtml(iconVal, siteTitle, cls = '') {
+    const raw = String(iconVal || '').trim() || 'assets/img/brand-logo.jpg';
+    const imgUrl = (API.normalizeImageUrl || API.sanitizeUrl)(raw);
+    if (imgUrl) {
+      return `<img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(siteTitle || 'Logo')}"${cls ? ` class="${cls}"` : ''}>`;
+    }
+    return escapeHtml(raw);
+  }
+
   function applyDynamicChrome() {
     const s = (STATE.data && STATE.data.settings) || {};
     const siteTitle = s.site_title || 'RACKETROOT';
-    const brandIcon = s.brand_icon || '🌱';
+    const brandIcon = s.brand_icon || 'assets/img/brand-logo.jpg';
     const greeting = s.topbar_greeting || ('Selamat Datang di ' + siteTitle);
     const subtitle = s.site_subtitle || 'Ensiklopedia Digital Tanaman & Edukasi Botani';
 
     const brandLogoEl = document.querySelector('.app-sidebar .brand .brand-logo');
     const brandSpan = document.querySelector('.app-sidebar .brand span:last-child');
-    if (brandLogoEl) brandLogoEl.textContent = brandIcon;
+    if (brandLogoEl) {
+      const imgUrl = (API.normalizeImageUrl || API.sanitizeUrl)(brandIcon);
+      if (imgUrl) {
+        brandLogoEl.innerHTML = `<img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(siteTitle)}">`;
+      } else {
+        brandLogoEl.textContent = brandIcon;
+      }
+    }
     if (brandSpan) brandSpan.textContent = siteTitle;
     document.title = siteTitle + ' – Ensiklopedia Digital Tanaman';
 
@@ -73,7 +89,8 @@
       if (s.footer_text) {
         footerLeftEl.innerHTML = escapeHtml(s.footer_text);
       } else {
-        footerLeftEl.innerHTML = `<strong>${escapeHtml(brandIcon)} ${escapeHtml(siteTitle)}</strong> • ${escapeHtml(subtitle)}`;
+        const footerIconHtml = renderBrandLogoHtml(brandIcon, siteTitle, 'footer-brand-logo');
+        footerLeftEl.innerHTML = `${footerIconHtml} <strong>${escapeHtml(siteTitle)}</strong> • ${escapeHtml(subtitle)}`;
       }
     }
 
