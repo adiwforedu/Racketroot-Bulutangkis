@@ -1290,6 +1290,78 @@ button {
   color: var(--green-dark);
 }
 
+/* Riwayat Pengamatan Otomatis per Kode Tanaman */
+.journal-code-history-box {
+  background: var(--bg-soft);
+  border: 1px solid #c5e1cf;
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.journal-history-header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 8px;
+}
+
+.journal-history-header strong {
+  font-size: 0.85rem;
+  color: var(--green-dark);
+}
+
+.journal-history-header small {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.journal-history-mini-list {
+  display: grid;
+  gap: 6px;
+  max-height: 165px;
+  overflow-y: auto;
+}
+
+.journal-history-mini-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #fff;
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+  padding: 7px 10px;
+  font-size: 0.8rem;
+}
+
+.journal-ref-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  min-height: 18px;
+}
+
+.btn-copy-ref {
+  background: var(--bg-soft);
+  color: var(--green-dark);
+  border: 1px solid #b7dcc4;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 0.73rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-copy-ref:hover {
+  background: var(--green-primary);
+  color: #fff;
+  border-color: var(--green-primary);
+}
+
 /* Jadwal Piket Ekskul Bulutangkis */
 .schedule-hero {
   background: linear-gradient(135deg, var(--green-dark), var(--green-primary));
