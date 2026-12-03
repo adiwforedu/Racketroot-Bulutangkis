@@ -183,8 +183,8 @@
         { name: 'plant_name', label: 'Nama Tanaman', type: 'text', required: true },
         { name: 'plant_code', label: 'Nomor / Kode Tanaman (mis. STR-01)', type: 'text', required: true },
         { name: 'plant_condition', label: 'Kondisi Umum Tanaman', type: 'select', options: ['Sangat Sehat', 'Sehat', 'Cukup Baik', 'Kurang Sehat', 'Sakit / Kritis'] },
-        { name: 'height_cm', label: 'Tinggi Tanaman (cm)', type: 'number', required: true },
-        { name: 'leaf_count', label: 'Jumlah Daun (helai)', type: 'number', required: true },
+        { name: 'height_cm', label: 'Tinggi Tanaman (cm) - opsional', type: 'number' },
+        { name: 'leaf_count', label: 'Jumlah Daun (helai) - opsional', type: 'number' },
         { name: 'stem_leaf_condition', label: 'Kondisi Batang & Daun', type: 'text' },
         { name: 'flower_fruit_condition', label: 'Kondisi Bunga & Buah', type: 'text' },
         { name: 'media_condition', label: 'Kondisi Media Tanam', type: 'text' },
@@ -982,9 +982,14 @@
       return `<div class="form-group ${fullCls}"><label>${escapeHtml(f.label)}</label><input type="${f.type || 'text'}" step="any" name="${f.name}" class="input-control" value="${escapeHtml(f.type === 'password' ? '' : val)}" ${reqAttr}></div>`;
     }).join('');
 
-    openModal((isEdit ? 'Edit ' : 'Tambah ') + schema.label, `
+    const modalTitleText = entity === 'Plant_Journals'
+      ? (isEdit ? `✏️ Edit Catatan Jurnal (${existingRow.observation_date || ''})` : '➕ Catat Pengamatan Jurnal Baru')
+      : ((isEdit ? 'Edit ' : 'Tambah ') + schema.label);
+
+    openModal(modalTitleText, `
       <form id="entityCrudForm">
         <div class="form-grid">${fieldsHtml}</div>
+        <div id="adminJournalCodeHistoryBox" class="journal-code-history-box" style="margin-top:14px" hidden></div>
         <div id="formPreviewBox" class="info-panel" style="margin-top:16px" hidden></div>
         <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:18px;flex-wrap:wrap">
           <button type="button" id="previewFormBtn" class="btn btn-outline">👁️ Preview</button>
@@ -994,6 +999,70 @@
     `);
 
     const form = document.getElementById('entityCrudForm');
+
+    if (entity === 'Plant_Journals' && window.RacketrootJournal) {
+      const J = window.RacketrootJournal;
+      const allJournals = ADMIN_STATE.data.Plant_Journals || [];
+      const codeInp = form.querySelector('input[name="plant_code"]');
+      const nameInp = form.querySelector('input[name="plant_name"]');
+      const plantDateInp = form.querySelector('input[name="planting_date"]');
+      const heightInp = form.querySelector('input[name="height_cm"]');
+      const leafInp = form.querySelector('input[name="leaf_count"]');
+      const histBox = document.getElementById('adminJournalCodeHistoryBox');
+
+      if (codeInp) {
+        const codes = [...new Set(allJournals.map((x) => x.plant_code).filter(Boolean))];
+        const dlId = 'adminPlantCodeList';
+        const dl = document.createElement('datalist');
+        dl.id = dlId;
+        dl.innerHTML = codes.map((c) => `<option value="${escapeHtml(c)}"></option>`).join('');
+        codeInp.setAttribute('list', dlId);
+        codeInp.setAttribute('autocomplete', 'off');
+        codeInp.parentNode.appendChild(dl);
+
+        const refreshAdminHistory = () => {
+          const code = (codeInp.value || '').trim();
+          if (!code) {
+            histBox.hidden = true;
+            return;
+          }
+          const info = J.getLatestMetricsForCode(allJournals, code, isEdit ? existingRow.id : null);
+          if (info.history.length > 0) {
+            const recent = info.history.slice(-5);
+            histBox.innerHTML = `
+              <div class="journal-history-header">
+                <strong>📜 Riwayat Pengamatan Kode ${escapeHtml(code)} (${info.history.length} catatan sebelumnya)</strong>
+                <small>Kronologis sebagai referensi (tidak otomatis menimpa input baru)</small>
+              </div>
+              <div class="journal-history-mini-list">
+                ${recent.map((h) => `
+                  <div class="journal-history-mini-item">
+                    <span>📅 <strong>${escapeHtml(h.observation_date || '-')}</strong></span>
+                    <span>📏 ${J.isValidMetric(h.height_cm) ? escapeHtml(h.height_cm) + ' cm' : '-'}</span>
+                    <span>🍃 ${J.isValidMetric(h.leaf_count) ? escapeHtml(h.leaf_count) + ' helai' : '-'}</span>
+                    <span class="badge">${escapeHtml(h.plant_condition || '-')}</span>
+                  </div>
+                `).join('')}
+              </div>
+            `;
+            histBox.hidden = false;
+            if (!isEdit && info.latestRecord) {
+              if (nameInp && !nameInp.value && info.latestRecord.plant_name) nameInp.value = info.latestRecord.plant_name;
+              if (plantDateInp && !plantDateInp.value && info.latestRecord.planting_date) plantDateInp.value = info.latestRecord.planting_date;
+            }
+          } else {
+            histBox.innerHTML = `<small style="color:var(--text-muted)">ℹ️ Belum ada riwayat pengamatan untuk kode <strong>${escapeHtml(code)}</strong>.</small>`;
+            histBox.hidden = false;
+          }
+          if (heightInp) heightInp.placeholder = info.latestHeight ? `Ref terakhir: ${info.latestHeight.value} cm` : 'Opsional';
+          if (leafInp) leafInp.placeholder = info.latestLeaf ? `Ref terakhir: ${info.latestLeaf.value} helai` : 'Opsional';
+        };
+
+        refreshAdminHistory();
+        codeInp.addEventListener('input', refreshAdminHistory);
+        codeInp.addEventListener('change', refreshAdminHistory);
+      }
+    }
 
     // Handler upload gambar ke Google Drive
     form.querySelectorAll('input[type="file"][data-upload-target]').forEach((fileInp) => {

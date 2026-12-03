@@ -24,13 +24,50 @@ window.RacketrootJournal = (function () {
     return diff >= 0 ? diff : 0;
   }
 
+  function isValidMetric(val) {
+    if (val === null || val === undefined) return false;
+    const str = String(val).trim();
+    if (!str) return false;
+    return !isNaN(Number(str));
+  }
+
+  function getCodeHistory(journals, plantCode, excludeId) {
+    const target = String(plantCode || '').trim().toLowerCase();
+    if (!target) return [];
+    return (journals || [])
+      .filter((j) => {
+        if (excludeId && j.id === excludeId) return false;
+        return String(j.plant_code || '').trim().toLowerCase() === target;
+      })
+      .slice()
+      .sort((a, b) => String(a.observation_date || '').localeCompare(String(b.observation_date || '')));
+  }
+
+  function getLatestMetricsForCode(journals, plantCode, excludeId) {
+    const history = getCodeHistory(journals, plantCode, excludeId);
+    let latestHeight = null;
+    let latestLeaf = null;
+    let latestRecord = history.length ? history[history.length - 1] : null;
+    for (let i = history.length - 1; i >= 0; i--) {
+      const rec = history[i];
+      if (!latestHeight && isValidMetric(rec.height_cm)) {
+        latestHeight = { value: Number(rec.height_cm), date: rec.observation_date };
+      }
+      if (!latestLeaf && isValidMetric(rec.leaf_count)) {
+        latestLeaf = { value: Number(rec.leaf_count), date: rec.observation_date };
+      }
+      if (latestHeight && latestLeaf) break;
+    }
+    return { history, latestRecord, latestHeight, latestLeaf };
+  }
+
   function buildGrowthSvgChart(records, metricKey, title, unit, strokeColor) {
     const valid = records
-      .filter((r) => r.observation_date && r[metricKey] !== '' && !isNaN(Number(r[metricKey])))
+      .filter((r) => r.observation_date && isValidMetric(r[metricKey]))
       .sort((a, b) => String(a.observation_date).localeCompare(String(b.observation_date)));
 
     if (valid.length === 0) {
-      return `<div class="chart-box"><p style="margin:0;color:var(--text-muted)">Belum ada data aktual untuk grafik ${escapeHtml(title)}.</p></div>`;
+      return `<div class="chart-box"><p style="margin:0;color:var(--text-muted)">Belum ada data aktual untuk grafik ${escapeHtml(title)}. Parameter yang tidak dicatat pada tanggal tertentu tidak ditampilkan agar grafik tetap akurat.</p></div>`;
     }
 
     const width = 680;
@@ -141,26 +178,55 @@ window.RacketrootJournal = (function () {
       return mPlant && mCode;
     });
 
-    // Ringkasan kondisi & perbandingan periode aktual
+    // Ringkasan kondisi & perbandingan periode aktual (hanya menghitung parameter yang benar-benar dicatat)
     const chrono = filtered.slice().sort((a, b) => String(a.observation_date || '').localeCompare(String(b.observation_date || '')));
     const firstRec = chrono[0] || null;
     const lastRec = chrono[chrono.length - 1] || null;
+    const heightRecs = chrono.filter((r) => isValidMetric(r.height_cm));
+    const leafRecs = chrono.filter((r) => isValidMetric(r.leaf_count));
 
     let comparisonHtml = '<p style="margin:0;color:var(--text-muted)">Minimal diperlukan 2 catatan pengamatan untuk membandingkan perkembangan antarperiode.</p>';
     if (firstRec && lastRec && chrono.length >= 2) {
-      const dh = (Number(lastRec.height_cm || 0) - Number(firstRec.height_cm || 0)).toFixed(1);
-      const dl = Number(lastRec.leaf_count || 0) - Number(firstRec.leaf_count || 0);
       const dd = calcAgeDays(firstRec.observation_date, lastRec.observation_date);
+
+      let heightStatVal = '-';
+      let heightStatSub = 'Belum ada 2 data tinggi';
+      if (heightRecs.length >= 2) {
+        const fh = Number(heightRecs[0].height_cm);
+        const lh = Number(heightRecs[heightRecs.length - 1].height_cm);
+        const dh = (lh - fh).toFixed(1);
+        heightStatVal = `${Number(dh) >= 0 ? '+' : ''}${dh} cm`;
+        heightStatSub = `Pertambahan Tinggi (${fh} &rarr; ${lh} cm)`;
+      } else if (heightRecs.length === 1) {
+        heightStatVal = `${Number(heightRecs[0].height_cm)} cm`;
+        heightStatSub = `1 data tercatat (${escapeHtml(heightRecs[0].observation_date)})`;
+      }
+
+      let leafStatVal = '-';
+      let leafStatSub = 'Belum ada 2 data daun';
+      if (leafRecs.length >= 2) {
+        const fl = Number(leafRecs[0].leaf_count);
+        const ll = Number(leafRecs[leafRecs.length - 1].leaf_count);
+        const dl = ll - fl;
+        leafStatVal = `${dl >= 0 ? '+' : ''}${dl} helai`;
+        leafStatSub = `Perubahan Daun (${fl} &rarr; ${ll})`;
+      } else if (leafRecs.length === 1) {
+        leafStatVal = `${Number(leafRecs[0].leaf_count)} helai`;
+        leafStatSub = `1 data tercatat (${escapeHtml(leafRecs[0].observation_date)})`;
+      }
+
       comparisonHtml = `
         <div class="journal-stats-grid">
           <div class="journal-stat-card"><div class="journal-stat-icon">📅</div><div><div class="journal-stat-value">${dd} Hari</div><div class="journal-stat-label">${escapeHtml(firstRec.observation_date)} &rarr; ${escapeHtml(lastRec.observation_date)}</div></div></div>
-          <div class="journal-stat-card"><div class="journal-stat-icon">📏</div><div><div class="journal-stat-value">${Number(dh) >= 0 ? '+' : ''}${dh} cm</div><div class="journal-stat-label">Pertambahan Tinggi (${escapeHtml(firstRec.height_cm)} &rarr; ${escapeHtml(lastRec.height_cm)} cm)</div></div></div>
-          <div class="journal-stat-card"><div class="journal-stat-icon">🍃</div><div><div class="journal-stat-value">${dl >= 0 ? '+' : ''}${dl} helai</div><div class="journal-stat-label">Perubahan Daun (${escapeHtml(firstRec.leaf_count)} &rarr; ${escapeHtml(lastRec.leaf_count)})</div></div></div>
+          <div class="journal-stat-card"><div class="journal-stat-icon">📏</div><div><div class="journal-stat-value">${heightStatVal}</div><div class="journal-stat-label">${heightStatSub}</div></div></div>
+          <div class="journal-stat-card"><div class="journal-stat-icon">🍃</div><div><div class="journal-stat-value">${leafStatVal}</div><div class="journal-stat-label">${leafStatSub}</div></div></div>
           <div class="journal-stat-card"><div class="journal-stat-icon">💚</div><div><div class="journal-stat-value">${escapeHtml(lastRec.plant_condition || '-')}</div><div class="journal-stat-label">Kondisi Terakhir</div></div></div>
         </div>
       `;
     } else if (lastRec) {
-      comparisonHtml = `<p style="margin:0">Pengamatan terbaru (${escapeHtml(lastRec.observation_date)}): Kondisi <strong>${escapeHtml(lastRec.plant_condition || '-')}</strong>, Tinggi <strong>${escapeHtml(lastRec.height_cm || 0)} cm</strong>, Jumlah daun <strong>${escapeHtml(lastRec.leaf_count || 0)}</strong>.</p>`;
+      const hTxt = isValidMetric(lastRec.height_cm) ? `${escapeHtml(lastRec.height_cm)} cm` : 'tidak dicatat';
+      const lTxt = isValidMetric(lastRec.leaf_count) ? `${escapeHtml(lastRec.leaf_count)} helai` : 'tidak dicatat';
+      comparisonHtml = `<p style="margin:0">Pengamatan terbaru (${escapeHtml(lastRec.observation_date)}): Kondisi <strong>${escapeHtml(lastRec.plant_condition || '-')}</strong>, Tinggi <strong>${hTxt}</strong>, Jumlah daun <strong>${lTxt}</strong>.</p>`;
     }
 
     let tabBody = '';
@@ -204,8 +270,8 @@ window.RacketrootJournal = (function () {
                       <small style="color:var(--text-muted)">${r.plant_age_days !== '' && r.plant_age_days !== undefined ? 'Umur ' + escapeHtml(r.plant_age_days) + ' hr' : '-'}</small>
                     </td>
                     <td style="white-space:nowrap">
-                      <strong>${escapeHtml(r.height_cm || 0)} cm</strong><br>
-                      <small>${escapeHtml(r.leaf_count || 0)} helai daun</small>
+                      <strong>${isValidMetric(r.height_cm) ? escapeHtml(r.height_cm) + ' cm' : '-'}</strong><br>
+                      <small>${isValidMetric(r.leaf_count) ? escapeHtml(r.leaf_count) + ' helai daun' : 'Daun: -'}</small>
                     </td>
                     <td class="journal-notes-cell">
                       <small><strong>Siram:</strong> ${escapeHtml(r.watering_status || '-')} | <strong>Pupuk:</strong> ${escapeHtml(r.fertilizing_status || '-')}</small>
@@ -251,7 +317,7 @@ window.RacketrootJournal = (function () {
                       <strong>📅 ${escapeHtml(r.observation_date)} — ${escapeHtml(r.plant_name)} (${escapeHtml(r.plant_code || '-')})</strong>
                       <span class="badge">${escapeHtml(r.plant_condition)} • Umur ${escapeHtml(r.plant_age_days || '-')} hari</span>
                     </div>
-                    <p style="margin:8px 0 4px;font-size:0.9rem">Tinggi: <strong>${escapeHtml(r.height_cm || 0)} cm</strong> | Daun: <strong>${escapeHtml(r.leaf_count || 0)} helai</strong> | Media: ${escapeHtml(r.media_condition || '-')}</p>
+                    <p style="margin:8px 0 4px;font-size:0.9rem">Tinggi: <strong>${isValidMetric(r.height_cm) ? escapeHtml(r.height_cm) + ' cm' : '-'}</strong> | Daun: <strong>${isValidMetric(r.leaf_count) ? escapeHtml(r.leaf_count) + ' helai' : '-'}</strong> | Media: ${escapeHtml(r.media_condition || '-')}</p>
                     ${r.pest_disease ? `<p style="margin:4px 0;font-size:0.88rem;color:var(--berry-red)">⚠️ Gangguan: ${escapeHtml(r.pest_disease)} — Penanganan: ${escapeHtml(r.handling_actions || '-')}</p>` : ''}
                     <p style="margin:4px 0 0;font-size:0.9rem;color:var(--text-muted)">${escapeHtml(r.progress_notes || '')}</p>
                   </div>
@@ -390,5 +456,5 @@ window.RacketrootJournal = (function () {
     });
   }
 
-  return { render, calcAgeDays };
+  return { render, calcAgeDays, isValidMetric, getCodeHistory, getLatestMetricsForCode };
 })();

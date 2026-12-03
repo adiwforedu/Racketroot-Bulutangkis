@@ -115,7 +115,7 @@
             menus.splice(Math.min(5, menus.length), 0, { id: 'jadwal', label: 'Jadwal Piket Ekskul', icon: '🏸', target: 'jadwal', group: '' });
           }
         }
-      } catch (e) {}
+      } catch (e) { }
     }
 
     let lastGroup = '';
@@ -350,8 +350,8 @@
           </div>
           <div class="grid-3" style="margin-bottom:24px">
             ${(featured.length ? featured : plants.slice(0, 3)).map((p) => {
-              const imgUrl = sanitizeUrl(p.image_url);
-              return `
+      const imgUrl = sanitizeUrl(p.image_url);
+      return `
                 <a href="#tanaman/${escapeHtml(p.slug || p.id)}" class="card" style="text-decoration:none">
                   <div class="card-media">
                     ${imgUrl ? `<img src="${imgUrl}" alt="${escapeHtml(p.local_name)}" loading="lazy">` : ''}
@@ -367,7 +367,7 @@
                   </div>
                 </a>
               `;
-            }).join('')}
+    }).join('')}
           </div>
 
           <div class="section-header">
@@ -394,8 +394,8 @@
           </div>
           <div class="activity-list">
             ${articles.map((art) => {
-              const thumb = sanitizeUrl(art.cover_image);
-              return `
+      const thumb = sanitizeUrl(art.cover_image);
+      return `
                 <div class="activity-item" data-read-article="${escapeHtml(art.id)}">
                   ${thumb ? `<img src="${thumb}" alt="${escapeHtml(art.title)}" class="activity-thumb">` : '<div class="activity-thumb" style="display:grid;place-items:center">📰</div>'}
                   <div style="min-width:0;flex:1">
@@ -404,7 +404,7 @@
                   </div>
                 </div>
               `;
-            }).join('')}
+    }).join('')}
           </div>
         </div>
       </div>
@@ -464,7 +464,7 @@
         </div>
 
         ${filtered.length ? `<div class="grid-3">${filtered.map(renderPlantCard).join('')}</div>`
-          : `<div class="info-panel">Tidak ditemukan tanaman yang sesuai dengan pencarian Anda.</div>`}
+        : `<div class="info-panel">Tidak ditemukan tanaman yang sesuai dengan pencarian Anda.</div>`}
       </section>
     `;
 
@@ -674,21 +674,21 @@
     } else if (STATE.mediaTab === 'video') {
       contentHtml = videos.length ? `<div class="grid-2">
         ${videos.map((v) => {
-          const media = resolveVideoEmbed(v.youtube_url);
-          let playerHtml = '';
-          if (media.type === 'iframe') {
-            const extraStyle = media.aspect === '9/16' ? 'padding-bottom:135%;max-width:360px;margin:0 auto;' :
-              media.aspect === '4/5' ? 'padding-bottom:110%;max-width:420px;margin:0 auto;' : '';
-            playerHtml = `<div class="video-frame" style="${extraStyle}"><iframe src="${media.embedUrl}" title="${escapeHtml(v.title)}" allowfullscreen loading="lazy" allow="autoplay; encrypted-media"></iframe></div>`;
-          } else if (media.type === 'video') {
-            playerHtml = `<video controls style="width:100%;border-radius:10px;background:#000"><source src="${media.embedUrl}"></video>`;
-          } else {
-            playerHtml = `<div class="info-panel" style="margin-bottom:0;text-align:center">
+        const media = resolveVideoEmbed(v.youtube_url);
+        let playerHtml = '';
+        if (media.type === 'iframe') {
+          const extraStyle = media.aspect === '9/16' ? 'padding-bottom:135%;max-width:360px;margin:0 auto;' :
+            media.aspect === '4/5' ? 'padding-bottom:110%;max-width:420px;margin:0 auto;' : '';
+          playerHtml = `<div class="video-frame" style="${extraStyle}"><iframe src="${media.embedUrl}" title="${escapeHtml(v.title)}" allowfullscreen loading="lazy" allow="autoplay; encrypted-media"></iframe></div>`;
+        } else if (media.type === 'video') {
+          playerHtml = `<video controls style="width:100%;border-radius:10px;background:#000"><source src="${media.embedUrl}"></video>`;
+        } else {
+          playerHtml = `<div class="info-panel" style="margin-bottom:0;text-align:center">
               <p style="margin:0 0 10px">Video tersedia di platform eksternal (${escapeHtml(media.platform)}).</p>
               <a href="${media.originalUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-berry">▶ Tonton Video</a>
             </div>`;
-          }
-          return `
+        }
+        return `
             <article class="card">
               <div style="padding:14px 14px 0">
                 ${playerHtml}
@@ -704,7 +704,7 @@
               </div>
             </article>
           `;
-        }).join('')}
+      }).join('')}
       </div>` : '<div class="info-panel">Belum ada video edukasi yang dipublikasikan.</div>';
     } else {
       contentHtml = gallery.length ? `<div class="grid-3">
@@ -857,7 +857,7 @@
   function saveLocalEntityFallback(typeKey, list) {
     try {
       localStorage.setItem(typeKey, JSON.stringify(list));
-    } catch (e) {}
+    } catch (e) { }
   }
 
   function applyLocalFallbackOverrides() {
@@ -873,7 +873,7 @@
         const parsedS = JSON.parse(ls);
         if (Array.isArray(parsedS)) STATE.data.schedules = parsedS;
       }
-    } catch (e) {}
+    } catch (e) { }
   }
 
   function openPhotoModal(url, title) {
@@ -1101,8 +1101,11 @@
     const plantOpts = (plants || STATE.data.plants || []);
     const defaultPlant = plantOpts[0] || {};
     const previewInit = normalizeImg(r.photo_url || '');
+    const allJournals = STATE.data.journals || STATE.data.Plant_Journals || [];
+    const existingCodes = [...new Set(allJournals.map((j) => j.plant_code).filter(Boolean))];
+    const initCode = r.plant_code !== undefined ? r.plant_code : (existingCodes[0] || 'STR-01');
 
-    openModal(isEdit ? 'Edit Catatan Jurnal' : 'Catat Jurnal Pertumbuhan Baru', `
+    openModal(isEdit ? `✏️ Edit Catatan Jurnal (${r.observation_date || ''})` : '➕ Catat Pengamatan Jurnal Baru', `
       <form id="publicJournalForm">
         <div class="public-form-grid">
           <div class="form-group">
@@ -1111,7 +1114,7 @@
           </div>
           <div class="form-group">
             <label>Tanggal Tanam (hitung umur otomatis)</label>
-            <input type="date" name="planting_date" class="input-control" value="${escapeHtml(r.planting_date || defaultPlant.planting_date_default || '')}">
+            <input type="date" name="planting_date" id="pjPlantingDate" class="input-control" value="${escapeHtml(r.planting_date || defaultPlant.planting_date_default || '')}">
           </div>
           <div class="form-group">
             <label>Referensi Tanaman</label>
@@ -1125,24 +1128,32 @@
             <input type="text" name="plant_name" id="pjPlantName" class="input-control" value="${escapeHtml(r.plant_name || defaultPlant.local_name || 'Stroberi')}" required>
           </div>
           <div class="form-group">
-            <label>Kode / Nomor Tanaman *</label>
-            <input type="text" name="plant_code" class="input-control" placeholder="mis. STR-01" value="${escapeHtml(r.plant_code || 'STR-01')}" required>
+            <label>Kode / ID Tanaman *</label>
+            <input type="text" name="plant_code" id="pjPlantCode" list="pjPlantCodeList" class="input-control" placeholder="Pilih atau ketik kode, mis. STR-01" value="${escapeHtml(initCode)}" required autocomplete="off">
+            <datalist id="pjPlantCodeList">
+              ${existingCodes.map((c) => `<option value="${escapeHtml(c)}"></option>`).join('')}
+            </datalist>
           </div>
           <div class="form-group">
             <label>Kondisi Umum Tanaman</label>
             <select name="plant_condition" class="input-control">
               ${['Sangat Sehat', 'Sehat', 'Cukup Baik', 'Kurang Sehat', 'Sakit / Kritis'].map((opt) =>
-                `<option value="${opt}" ${(r.plant_condition || 'Sehat') === opt ? 'selected' : ''}>${opt}</option>`
-              ).join('')}
+      `<option value="${opt}" ${(r.plant_condition || 'Sehat') === opt ? 'selected' : ''}>${opt}</option>`
+    ).join('')}
             </select>
           </div>
+
+          <div id="pjCodeHistoryBox" class="form-group full journal-code-history-box" hidden></div>
+
           <div class="form-group">
-            <label>Tinggi Tanaman (cm) *</label>
-            <input type="number" step="any" min="0" name="height_cm" class="input-control" value="${escapeHtml(r.height_cm !== undefined ? r.height_cm : '')}" required>
+            <label>Tinggi Tanaman (cm) <small style="font-weight:500;color:var(--text-muted)">(opsional)</small></label>
+            <input type="number" step="any" min="0" name="height_cm" id="pjHeightInput" class="input-control" placeholder="Isi jika diukur..." value="${escapeHtml(r.height_cm !== undefined && r.height_cm !== null ? r.height_cm : '')}">
+            <small id="pjHeightRefHint" class="journal-ref-hint"></small>
           </div>
           <div class="form-group">
-            <label>Jumlah Daun (helai) *</label>
-            <input type="number" step="1" min="0" name="leaf_count" class="input-control" value="${escapeHtml(r.leaf_count !== undefined ? r.leaf_count : '')}" required>
+            <label>Jumlah Daun (helai) <small style="font-weight:500;color:var(--text-muted)">(opsional)</small></label>
+            <input type="number" step="1" min="0" name="leaf_count" id="pjLeafInput" class="input-control" placeholder="Isi jika dihitung..." value="${escapeHtml(r.leaf_count !== undefined && r.leaf_count !== null ? r.leaf_count : '')}">
+            <small id="pjLeafRefHint" class="journal-ref-hint"></small>
           </div>
           <div class="form-group">
             <label>Penyiraman</label>
@@ -1199,10 +1210,88 @@
 
     const plantSelect = document.getElementById('pjPlantId');
     const plantNameInp = document.getElementById('pjPlantName');
+    const plantCodeInp = document.getElementById('pjPlantCode');
+    const plantingDateInp = document.getElementById('pjPlantingDate');
+    const codeHistoryBox = document.getElementById('pjCodeHistoryBox');
+    const heightInp = document.getElementById('pjHeightInput');
+    const leafInp = document.getElementById('pjLeafInput');
+    const heightRefHint = document.getElementById('pjHeightRefHint');
+    const leafRefHint = document.getElementById('pjLeafRefHint');
     const photoUrlInp = document.getElementById('pjPhotoUrl');
     const photoFileInp = document.getElementById('pjPhotoFile');
     const previewWrap = document.getElementById('pjPhotoPreviewWrap');
     const previewImg = document.getElementById('pjPhotoPreviewImg');
+
+    function updateCodeHistoryAndRefs() {
+      const code = (plantCodeInp.value || '').trim();
+      const J = window.RacketrootJournal;
+      if (!J || !code) {
+        codeHistoryBox.hidden = true;
+        heightRefHint.innerHTML = '';
+        leafRefHint.innerHTML = '';
+        return;
+      }
+
+      const info = J.getLatestMetricsForCode(allJournals, code, isEdit ? r.id : null);
+      if (info.history.length > 0) {
+        const recentList = info.history.slice(-5); // Tampilkan kronologis hingga 5 catatan terakhir
+        codeHistoryBox.innerHTML = `
+          <div class="journal-history-header">
+            <strong>📜 Riwayat Pengamatan Kode ${escapeHtml(code)} (${info.history.length} catatan sebelumnya)</strong>
+            <small>Urutan kronologis sebagai referensi (tidak otomatis menimpa input baru)</small>
+          </div>
+          <div class="journal-history-mini-list">
+            ${recentList.map((h) => `
+              <div class="journal-history-mini-item">
+                <span>📅 <strong>${escapeHtml(h.observation_date || '-')}</strong></span>
+                <span>📏 ${J.isValidMetric(h.height_cm) ? escapeHtml(h.height_cm) + ' cm' : '-'}</span>
+                <span>🍃 ${J.isValidMetric(h.leaf_count) ? escapeHtml(h.leaf_count) + ' helai' : '-'}</span>
+                <span class="badge">${escapeHtml(h.plant_condition || '-')}</span>
+              </div>
+            `).join('')}
+          </div>
+        `;
+        codeHistoryBox.hidden = false;
+
+        if (!isEdit && info.latestRecord) {
+          if (info.latestRecord.plant_name) plantNameInp.value = info.latestRecord.plant_name;
+          if (info.latestRecord.planting_date) plantingDateInp.value = info.latestRecord.planting_date;
+        }
+      } else {
+        codeHistoryBox.innerHTML = `<small style="color:var(--text-muted)">ℹ️ Belum ada riwayat pengamatan sebelumnya untuk kode <strong>${escapeHtml(code)}</strong>.</small>`;
+        codeHistoryBox.hidden = false;
+      }
+
+      if (info.latestHeight) {
+        heightInp.placeholder = `Ref: ${info.latestHeight.value} cm`;
+        heightRefHint.innerHTML = `Ref terakhir (${escapeHtml(info.latestHeight.date)}): <strong>${info.latestHeight.value} cm</strong> <button type="button" class="btn-copy-ref" data-copy-target="pjHeightInput" data-copy-val="${info.latestHeight.value}">Gunakan</button>`;
+      } else {
+        heightInp.placeholder = 'Isi jika diukur...';
+        heightRefHint.innerHTML = '';
+      }
+
+      if (info.latestLeaf) {
+        leafInp.placeholder = `Ref: ${info.latestLeaf.value} helai`;
+        leafRefHint.innerHTML = `Ref terakhir (${escapeHtml(info.latestLeaf.date)}): <strong>${info.latestLeaf.value} helai</strong> <button type="button" class="btn-copy-ref" data-copy-target="pjLeafInput" data-copy-val="${info.latestLeaf.value}">Gunakan</button>`;
+      } else {
+        leafInp.placeholder = 'Isi jika dihitung...';
+        leafRefHint.innerHTML = '';
+      }
+
+      document.querySelectorAll('.btn-copy-ref').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const targetEl = document.getElementById(btn.dataset.copyTarget);
+          if (targetEl) {
+            targetEl.value = btn.dataset.copyVal;
+            targetEl.focus();
+          }
+        });
+      });
+    }
+
+    updateCodeHistoryAndRefs();
+    plantCodeInp.addEventListener('input', updateCodeHistoryAndRefs);
+    plantCodeInp.addEventListener('change', updateCodeHistoryAndRefs);
 
     plantSelect.addEventListener('change', () => {
       const opt = plantSelect.options[plantSelect.selectedIndex];
@@ -1402,8 +1491,8 @@
         ${weekItems.length ? `
           <div class="schedule-grid">
             ${weekItems.map((day) => {
-              const members = parseScheduleMembers(day.members_json);
-              return `
+      const members = parseScheduleMembers(day.members_json);
+      return `
                 <article class="schedule-day-card">
                   <div class="schedule-day-header">
                     <div>
@@ -1434,7 +1523,7 @@
                   ` : ''}
                 </article>
               `;
-            }).join('')}
+    }).join('')}
           </div>
         ` : `<div class="info-panel">Belum ada jadwal untuk ${escapeHtml(STATE.scheduleWeek)}.</div>`}
       </section>
@@ -1487,8 +1576,8 @@
             <label>Hari *</label>
             <select name="day_name" id="schDaySelect" class="input-control" required>
               ${['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'].map((d) =>
-                `<option value="${d}" ${(rec.day_name || 'Senin') === d ? 'selected' : ''}>${d}</option>`
-              ).join('')}
+      `<option value="${d}" ${(rec.day_name || 'Senin') === d ? 'selected' : ''}>${d}</option>`
+    ).join('')}
             </select>
           </div>
         </div>
