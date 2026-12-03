@@ -353,7 +353,7 @@ window.RacketrootJournal = (function () {
     container.innerHTML = `
       <div class="print-only-header">
         <h2>🌱 RACKETROOT — Rekap Jurnal Pertumbuhan Tanaman</h2>
-        <p>Dicetak pada: ${new Date().toLocaleDateString('id-ID', { dateStyle: 'long' })} • Total Catatan: ${filtered.length}</p>
+        <p>Dicetak pada: ${new Date().toLocaleDateString('id-ID', { dateStyle: 'long' })} • Tanaman: ${escapeHtml(JSTATE.filterPlant || 'Semua')} • Kode: ${escapeHtml(JSTATE.filterCode || 'Semua')} • Total Catatan: ${filtered.length}</p>
       </div>
 
       <div class="info-panel no-print journal-toolbar">
