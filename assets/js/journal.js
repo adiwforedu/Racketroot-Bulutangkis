@@ -169,64 +169,94 @@ window.RacketrootJournal = (function () {
       .sort((a, b) => String(b.observation_date || '').localeCompare(String(a.observation_date || '')));
     const plants = dataObj.Plants || dataObj.plants || [];
 
-    const plantNames = [...new Set(allJournals.map((j) => j.plant_name).filter(Boolean))];
-    const plantCodes = [...new Set(allJournals.map((j) => j.plant_code).filter(Boolean))];
+    const plantNames = [...new Set(allJournals.map((j) => String(j.plant_name || '').trim()).filter(Boolean))];
+    const scopedForCodes = JSTATE.filterPlant
+      ? allJournals.filter((j) => String(j.plant_name || '').trim() === JSTATE.filterPlant)
+      : allJournals;
+    const plantCodes = [...new Set(scopedForCodes.map((j) => String(j.plant_code || '').trim()).filter(Boolean))];
+    if (JSTATE.filterCode && !plantCodes.includes(JSTATE.filterCode)) {
+      JSTATE.filterCode = '';
+    }
 
     const filtered = allJournals.filter((j) => {
-      const mPlant = !JSTATE.filterPlant || j.plant_name === JSTATE.filterPlant;
-      const mCode = !JSTATE.filterCode || j.plant_code === JSTATE.filterCode;
+      const mPlant = !JSTATE.filterPlant || String(j.plant_name || '').trim() === JSTATE.filterPlant;
+      const mCode = !JSTATE.filterCode || String(j.plant_code || '').trim() === JSTATE.filterCode;
       return mPlant && mCode;
     });
 
-    // Ringkasan kondisi & perbandingan periode aktual (hanya menghitung parameter yang benar-benar dicatat)
-    const chrono = filtered.slice().sort((a, b) => String(a.observation_date || '').localeCompare(String(b.observation_date || '')));
-    const firstRec = chrono[0] || null;
-    const lastRec = chrono[chrono.length - 1] || null;
-    const heightRecs = chrono.filter((r) => isValidMetric(r.height_cm));
-    const leafRecs = chrono.filter((r) => isValidMetric(r.leaf_count));
+    // Ringkasan & Perbandingan Perkembangan Aktual WAJIB per Kode/ID Tanaman (tidak pernah mencampur antar kode)
+    const uniqueFilteredCodes = [...new Set(filtered.map((j) => String(j.plant_code || '').trim()).filter(Boolean))];
+    const activeSummaryCode = JSTATE.filterCode || (uniqueFilteredCodes.length === 1 ? uniqueFilteredCodes[0] : '');
 
-    let comparisonHtml = '<p style="margin:0;color:var(--text-muted)">Minimal diperlukan 2 catatan pengamatan untuk membandingkan perkembangan antarperiode.</p>';
-    if (firstRec && lastRec && chrono.length >= 2) {
-      const dd = calcAgeDays(firstRec.observation_date, lastRec.observation_date);
+    let comparisonHtml = '';
+    if (!filtered.length) {
+      comparisonHtml = '<p style="margin:0;color:var(--text-muted)">Belum ada data pengamatan untuk filter yang dipilih.</p>';
+    } else if (!activeSummaryCode) {
+      comparisonHtml = '<p style="margin:0;color:var(--text-muted)">Pilih <strong>Kode/ID Tanaman</strong> pada filter di atas untuk menampilkan Ringkasan &amp; Perbandingan Perkembangan Aktual secara akurat per individu tanaman.</p>';
+    } else {
+      const codeRecords = allJournals
+        .filter((j) => String(j.plant_code || '').trim().toLowerCase() === activeSummaryCode.toLowerCase())
+        .filter((j) => !JSTATE.filterPlant || String(j.plant_name || '').trim() === JSTATE.filterPlant)
+        .slice()
+        .sort((a, b) => {
+          const dCmp = String(a.observation_date || '').localeCompare(String(b.observation_date || ''));
+          if (dCmp !== 0) return dCmp;
+          return String(a.created_at || a.id || '').localeCompare(String(b.created_at || b.id || ''));
+        });
 
-      let heightStatVal = '-';
-      let heightStatSub = 'Belum ada 2 data tinggi';
-      if (heightRecs.length >= 2) {
-        const fh = Number(heightRecs[0].height_cm);
-        const lh = Number(heightRecs[heightRecs.length - 1].height_cm);
-        const dh = (lh - fh).toFixed(1);
-        heightStatVal = `${Number(dh) >= 0 ? '+' : ''}${dh} cm`;
-        heightStatSub = `Pertambahan Tinggi (${fh} &rarr; ${lh} cm)`;
-      } else if (heightRecs.length === 1) {
-        heightStatVal = `${Number(heightRecs[0].height_cm)} cm`;
-        heightStatSub = `1 data tercatat (${escapeHtml(heightRecs[0].observation_date)})`;
+      const firstRec = codeRecords[0] || null;
+      const lastRec = codeRecords[codeRecords.length - 1] || null;
+      const heightRecs = codeRecords.filter((r) => isValidMetric(r.height_cm));
+      const leafRecs = codeRecords.filter((r) => isValidMetric(r.leaf_count));
+
+      if (codeRecords.length === 1 && lastRec) {
+        const hTxt = isValidMetric(lastRec.height_cm) ? `${Number(lastRec.height_cm)} cm` : 'tidak dicatat';
+        const lTxt = isValidMetric(lastRec.leaf_count) ? `${Number(lastRec.leaf_count)} helai` : 'tidak dicatat';
+        comparisonHtml = `<p style="margin:0;color:var(--text-muted)">Data pembanding untuk <strong>${escapeHtml(lastRec.plant_name || '')} (${escapeHtml(activeSummaryCode)})</strong> belum tersedia karena baru terdapat 1 catatan pengamatan (${escapeHtml(lastRec.observation_date)} — Kondisi: <strong>${escapeHtml(lastRec.plant_condition || '-')}</strong>, Tinggi: <strong>${hTxt}</strong>, Daun: <strong>${lTxt}</strong>).</p>`;
+      } else if (firstRec && lastRec && codeRecords.length >= 2) {
+        const dd = calcAgeDays(firstRec.observation_date, lastRec.observation_date);
+
+        let heightStatVal = '-';
+        let heightStatSub = 'Belum ada 2 data tinggi';
+        if (heightRecs.length >= 2) {
+          const prevH = Number(heightRecs[heightRecs.length - 2].height_cm);
+          const currH = Number(heightRecs[heightRecs.length - 1].height_cm);
+          const diffH = Number((currH - prevH).toFixed(1));
+          const signH = diffH >= 0 ? '+' : '';
+          heightStatVal = `${signH}${diffH} cm`;
+          heightStatSub = diffH < 0
+            ? `Penurunan Tinggi (${prevH} &rarr; ${currH} cm)`
+            : `Perubahan Tinggi (${prevH} &rarr; ${currH} cm)`;
+        } else if (heightRecs.length === 1) {
+          heightStatVal = `${Number(heightRecs[0].height_cm)} cm`;
+          heightStatSub = `1 data tercatat (${escapeHtml(heightRecs[0].observation_date)})`;
+        }
+
+        let leafStatVal = '-';
+        let leafStatSub = 'Belum ada 2 data daun';
+        if (leafRecs.length >= 2) {
+          const prevL = Number(leafRecs[leafRecs.length - 2].leaf_count);
+          const currL = Number(leafRecs[leafRecs.length - 1].leaf_count);
+          const diffL = currL - prevL;
+          const signL = diffL >= 0 ? '+' : '';
+          leafStatVal = `${signL}${diffL} helai`;
+          leafStatSub = diffL < 0
+            ? `Penurunan Daun (${prevL} &rarr; ${currL} helai)`
+            : `Perubahan Daun (${prevL} &rarr; ${currL} helai)`;
+        } else if (leafRecs.length === 1) {
+          leafStatVal = `${Number(leafRecs[0].leaf_count)} helai`;
+          leafStatSub = `1 data tercatat (${escapeHtml(leafRecs[0].observation_date)})`;
+        }
+
+        comparisonHtml = `
+          <div class="journal-stats-grid">
+            <div class="journal-stat-card"><div class="journal-stat-icon">📅</div><div><div class="journal-stat-value">${dd} Hari</div><div class="journal-stat-label">${escapeHtml(firstRec.observation_date)} &rarr; ${escapeHtml(lastRec.observation_date)} (${escapeHtml(activeSummaryCode)})</div></div></div>
+            <div class="journal-stat-card"><div class="journal-stat-icon">📏</div><div><div class="journal-stat-value">${heightStatVal}</div><div class="journal-stat-label">${heightStatSub}</div></div></div>
+            <div class="journal-stat-card"><div class="journal-stat-icon">🍃</div><div><div class="journal-stat-value">${leafStatVal}</div><div class="journal-stat-label">${leafStatSub}</div></div></div>
+            <div class="journal-stat-card"><div class="journal-stat-icon">💚</div><div><div class="journal-stat-value">${escapeHtml(lastRec.plant_condition || '-')}</div><div class="journal-stat-label">Kondisi Terakhir (${escapeHtml(lastRec.observation_date)})</div></div></div>
+          </div>
+        `;
       }
-
-      let leafStatVal = '-';
-      let leafStatSub = 'Belum ada 2 data daun';
-      if (leafRecs.length >= 2) {
-        const fl = Number(leafRecs[0].leaf_count);
-        const ll = Number(leafRecs[leafRecs.length - 1].leaf_count);
-        const dl = ll - fl;
-        leafStatVal = `${dl >= 0 ? '+' : ''}${dl} helai`;
-        leafStatSub = `Perubahan Daun (${fl} &rarr; ${ll})`;
-      } else if (leafRecs.length === 1) {
-        leafStatVal = `${Number(leafRecs[0].leaf_count)} helai`;
-        leafStatSub = `1 data tercatat (${escapeHtml(leafRecs[0].observation_date)})`;
-      }
-
-      comparisonHtml = `
-        <div class="journal-stats-grid">
-          <div class="journal-stat-card"><div class="journal-stat-icon">📅</div><div><div class="journal-stat-value">${dd} Hari</div><div class="journal-stat-label">${escapeHtml(firstRec.observation_date)} &rarr; ${escapeHtml(lastRec.observation_date)}</div></div></div>
-          <div class="journal-stat-card"><div class="journal-stat-icon">📏</div><div><div class="journal-stat-value">${heightStatVal}</div><div class="journal-stat-label">${heightStatSub}</div></div></div>
-          <div class="journal-stat-card"><div class="journal-stat-icon">🍃</div><div><div class="journal-stat-value">${leafStatVal}</div><div class="journal-stat-label">${leafStatSub}</div></div></div>
-          <div class="journal-stat-card"><div class="journal-stat-icon">💚</div><div><div class="journal-stat-value">${escapeHtml(lastRec.plant_condition || '-')}</div><div class="journal-stat-label">Kondisi Terakhir</div></div></div>
-        </div>
-      `;
-    } else if (lastRec) {
-      const hTxt = isValidMetric(lastRec.height_cm) ? `${escapeHtml(lastRec.height_cm)} cm` : 'tidak dicatat';
-      const lTxt = isValidMetric(lastRec.leaf_count) ? `${escapeHtml(lastRec.leaf_count)} helai` : 'tidak dicatat';
-      comparisonHtml = `<p style="margin:0">Pengamatan terbaru (${escapeHtml(lastRec.observation_date)}): Kondisi <strong>${escapeHtml(lastRec.plant_condition || '-')}</strong>, Tinggi <strong>${hTxt}</strong>, Jumlah daun <strong>${lTxt}</strong>.</p>`;
     }
 
     let tabBody = '';
