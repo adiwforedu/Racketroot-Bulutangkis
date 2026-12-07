@@ -147,13 +147,18 @@ window.RacketrootJournal = (function () {
     URL.revokeObjectURL(url);
   }
 
-  function printJournal(includePhotos) {
+  function printJournal(includePhotos, plantFilterName) {
     if (!includePhotos) {
       document.body.classList.add('print-no-photos');
     } else {
       document.body.classList.remove('print-no-photos');
     }
+    const prevTitle = document.title;
+    const plantLabel = String(plantFilterName || 'Semua Tanaman').trim();
+    document.title = `Racketroot - Jurnal Pertumbuhan - ${plantLabel}`;
+
     const cleanup = () => {
+      document.title = prevTitle;
       document.body.classList.remove('print-no-photos');
       window.removeEventListener('afterprint', cleanup);
     };
@@ -277,8 +282,8 @@ window.RacketrootJournal = (function () {
             </thead>
             <tbody>
               ${filtered.map((r) => {
-                const photoSrc = normalizeImg(r.photo_url);
-                return `
+        const photoSrc = normalizeImg(r.photo_url);
+        return `
                   <tr>
                     <td style="white-space:nowrap">
                       <strong>${escapeHtml(r.observation_date)}</strong>
@@ -317,7 +322,7 @@ window.RacketrootJournal = (function () {
                     </td>
                   </tr>
                 `;
-              }).join('')}
+      }).join('')}
             </tbody>
           </table>
         </div>
@@ -333,8 +338,8 @@ window.RacketrootJournal = (function () {
       tabBody = filtered.length ? `
         <div class="timeline-list">
           ${filtered.map((r) => {
-            const photoSrc = normalizeImg(r.photo_url);
-            return `
+        const photoSrc = normalizeImg(r.photo_url);
+        return `
               <div class="timeline-item">
                 <div class="timeline-item-inner">
                   ${photoSrc ? `
@@ -354,7 +359,7 @@ window.RacketrootJournal = (function () {
                 </div>
               </div>
             `;
-          }).join('')}
+      }).join('')}
         </div>
       ` : '<p style="color:var(--text-muted)">Belum ada data timeline.</p>';
     } else {
@@ -362,8 +367,8 @@ window.RacketrootJournal = (function () {
       tabBody = withPhotos.length ? `
         <div class="grid-3">
           ${withPhotos.map((r) => {
-            const photoSrc = normalizeImg(r.photo_url);
-            return `
+        const photoSrc = normalizeImg(r.photo_url);
+        return `
               <article class="card">
                 <div class="card-media" style="cursor:zoom-in" data-zoom-photo="${escapeHtml(photoSrc)}" data-zoom-title="${escapeHtml(r.plant_name + ' (' + (r.plant_code || '-') + ') • ' + r.observation_date)}">
                   <img src="${photoSrc}" alt="${escapeHtml(r.plant_name)}" loading="lazy">
@@ -375,7 +380,7 @@ window.RacketrootJournal = (function () {
                 </div>
               </article>
             `;
-          }).join('')}
+      }).join('')}
         </div>
       ` : '<p style="color:var(--text-muted)">Belum ada dokumentasi foto perkembangan yang tersimpan.</p>';
     }
@@ -443,7 +448,10 @@ window.RacketrootJournal = (function () {
     }
 
     document.getElementById('jExportCsvBtn').addEventListener('click', () => exportToCsv(filtered, JSTATE.includePhotosInExport));
-    document.getElementById('jPrintPdfBtn').addEventListener('click', () => printJournal(JSTATE.includePhotosInExport));
+    document.getElementById('jPrintPdfBtn').addEventListener('click', () => {
+      const selectedPlant = JSTATE.filterPlant || (filtered.length === 1 ? filtered[0].plant_name : 'Semua Tanaman');
+      printJournal(JSTATE.includePhotosInExport, selectedPlant);
+    });
 
     const addBtn = document.getElementById('jAddBtn');
     if (addBtn && cb.openCreateJournal) {

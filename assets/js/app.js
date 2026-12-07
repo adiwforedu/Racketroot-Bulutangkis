@@ -492,7 +492,8 @@
       ensikPdfBtn.addEventListener('click', () => {
         const catObj = categories.find((c) => c.id === STATE.plantCategory);
         const info = catObj ? `Kategori: ${catObj.name}` : '';
-        window.RacketrootExport.printEncyclopediaPdf(filtered, STATE.data, info);
+        const pName = filtered.length === 1 ? filtered[0].local_name : (catObj ? catObj.name : 'Semua Tanaman');
+        window.RacketrootExport.printEncyclopediaPdf(filtered, STATE.data, info, pName);
       });
     }
   }
@@ -614,7 +615,7 @@
     const detailPdfBtn = document.getElementById('detailExportPdfBtn');
     if (detailPdfBtn && window.RacketrootExport) {
       detailPdfBtn.addEventListener('click', () => {
-        window.RacketrootExport.printEncyclopediaPdf([plant], STATE.data, `Tanaman: ${plant.local_name}`);
+        window.RacketrootExport.printEncyclopediaPdf([plant], STATE.data, `Tanaman: ${plant.local_name}`, plant.local_name);
       });
     }
   }
@@ -683,7 +684,7 @@
         const infoParts = [];
         if (pObj) infoParts.push(`Tanaman: ${pObj.local_name}`);
         if (STATE.guidePhase) infoParts.push(`Fase: ${STATE.guidePhase}`);
-        window.RacketrootExport.printGuidesPdf(filtered, plants, infoParts.join(' • '));
+        window.RacketrootExport.printGuidesPdf(filtered, plants, infoParts.join(' • '), pObj ? pObj.local_name : 'Semua Tanaman');
       });
     }
   }
@@ -796,11 +797,17 @@
     if (mediaPdfBtn && window.RacketrootExport) {
       mediaPdfBtn.addEventListener('click', () => {
         const pObj = plants.find((p) => p.id === STATE.mediaPlantId);
+        const tabLabelMap = {
+          infografis: 'Infografis',
+          video: 'Video Grafis',
+          galeri: 'Galeri Foto'
+        };
         window.RacketrootExport.printMultimediaPdf({
           infographics,
           videos,
           gallery,
-          filterPlantName: pObj ? pObj.local_name : 'Semua Tanaman'
+          filterPlantName: pObj ? pObj.local_name : 'Semua Tanaman',
+          menuLabel: tabLabelMap[STATE.mediaTab] || 'Galeri Multimedia'
         });
       });
     }

@@ -77,15 +77,23 @@ window.RacketrootExport = (function () {
     return Promise.race([Promise.all(loaders), timeout]);
   }
 
-  function printHtmlDocument({ docTitle, subtitle, metaLine, orientation, bodyHtml }) {
+  function buildPdfTitle(menuName, plantName) {
+    const appName = 'Racketroot';
+    const menu = String(menuName || 'Dokumen').trim();
+    const plant = String(plantName || 'Semua Tanaman').trim();
+    return `${appName} - ${menu} - ${plant}`;
+  }
+
+  function printHtmlDocument({ docTitle, pdfFileName, subtitle, metaLine, orientation, bodyHtml }) {
     const isLandscape = orientation === 'landscape';
     const printDate = new Date().toLocaleDateString('id-ID', { dateStyle: 'long' });
+    const finalPdfTitle = pdfFileName || `${docTitle} - Racketroot`;
 
     const htmlDoc = `<!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <title>${escapeHtml(docTitle)} – RACKETROOT</title>
+  <title>${escapeHtml(finalPdfTitle)}</title>
   <style>
     @page {
       size: A4 ${isLandscape ? 'landscape' : 'portrait'};
@@ -441,11 +449,14 @@ window.RacketrootExport = (function () {
 
     waitForDocumentImages(frameDoc, 5000).then(() => {
       setTimeout(() => {
+        const prevTitle = document.title;
+        document.title = finalPdfTitle;
         try {
           iframe.contentWindow.focus();
           iframe.contentWindow.print();
         } finally {
           setTimeout(() => {
+            document.title = prevTitle;
             if (iframe.parentNode) iframe.remove();
           }, 1500);
         }
@@ -516,12 +527,13 @@ window.RacketrootExport = (function () {
     downloadCsv(`ensiklopedia-tanaman-racketroot-${stamp}.csv`, headers, rows);
   }
 
-  function printEncyclopediaPdf(plants, dataObj, filterInfo) {
+  function printEncyclopediaPdf(plants, dataObj, filterInfo, plantNameForFile) {
     const list = plants || [];
     if (!list.length) {
       alert('Tidak ada data tanaman untuk dicetak.');
       return;
     }
+    const resolvedPlantName = plantNameForFile || (list.length === 1 ? list[0].local_name : 'Semua Tanaman');
 
     const categories = (dataObj && dataObj.categories) || [];
     const classifications = (dataObj && dataObj.classifications) || [];
@@ -625,6 +637,7 @@ window.RacketrootExport = (function () {
 
     printHtmlDocument({
       docTitle: 'ENSIKLOPEDIA TANAMAN',
+      pdfFileName: buildPdfTitle('Ensiklopedia Tanaman', resolvedPlantName),
       subtitle: 'Profil Botani, Klasifikasi Ilmiah, Morfologi, Habitat, dan Manfaat Tanaman',
       metaLine: `${filterInfo ? filterInfo + ' • ' : ''}Total: ${list.length} Tanaman`,
       orientation: 'portrait',
@@ -665,7 +678,7 @@ window.RacketrootExport = (function () {
     downloadCsv(`panduan-budidaya-racketroot-${stamp}.csv`, headers, rows);
   }
 
-  function printGuidesPdf(guides, plants, filterInfo) {
+  function printGuidesPdf(guides, plants, filterInfo, plantNameForFile) {
     const list = (guides || []).slice().sort((a, b) => Number(a.step_number) - Number(b.step_number));
     if (!list.length) {
       alert('Tidak ada data panduan budidaya untuk dicetak.');
@@ -673,6 +686,8 @@ window.RacketrootExport = (function () {
     }
 
     const plantMap = new Map((plants || []).map((p) => [p.id, p]));
+    const firstGuidePlant = list[0] ? plantMap.get(list[0].plant_id) : null;
+    const resolvedPlantName = plantNameForFile || (firstGuidePlant ? firstGuidePlant.local_name : 'Semua Tanaman');
     const bodyHtml = list.map((g) => {
       const p = plantMap.get(g.plant_id);
       const stepImg = resolveAbsUrl(g.image_url);
@@ -693,6 +708,7 @@ window.RacketrootExport = (function () {
 
     printHtmlDocument({
       docTitle: 'PANDUAN BUDIDAYA TANAMAN',
+      pdfFileName: buildPdfTitle('Panduan Budidaya', resolvedPlantName),
       subtitle: 'Langkah Praktis Persiapan, Penanaman, Perawatan, hingga Pascapanen',
       metaLine: `${filterInfo ? filterInfo + ' • ' : ''}Total: ${list.length} Tahapan`,
       orientation: 'portrait',
@@ -703,7 +719,7 @@ window.RacketrootExport = (function () {
   // ===========================================================================
   // C. GALERI MULTIMEDIA (PDF LANDSCAPE CATALOG)
   // ===========================================================================
-  function printMultimediaPdf({ infographics, videos, gallery, filterPlantName }) {
+  function printMultimediaPdf({ infographics, videos, gallery, filterPlantName, menuLabel }) {
     const infList = infographics || [];
     const vidList = videos || [];
     const galList = gallery || [];
@@ -714,6 +730,9 @@ window.RacketrootExport = (function () {
       return;
     }
 
+    const resolvedMenu = menuLabel || 'Galeri Multimedia';
+    const resolvedPlantName = filterPlantName || 'Semua Tanaman';
+
     let bodyHtml = '';
 
     if (infList.length) {
@@ -721,8 +740,8 @@ window.RacketrootExport = (function () {
         <h2 class="media-section-title">📊 Infografis Ilmiah (${infList.length})</h2>
         <div class="media-catalog-grid">
           ${infList.map((inf) => {
-            const imgUrl = resolveAbsUrl(inf.image_url);
-            return `
+        const imgUrl = resolveAbsUrl(inf.image_url);
+        return `
               <article class="media-catalog-card">
                 <div class="media-img-box">
                   ${imgUrl ? `<img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(inf.title)}">` : '<span style="color:#64746b;font-size:8.5pt">Gambar tidak tersedia</span>'}
@@ -735,7 +754,7 @@ window.RacketrootExport = (function () {
                 </div>
               </article>
             `;
-          }).join('')}
+      }).join('')}
         </div>
       `;
     }
@@ -745,19 +764,19 @@ window.RacketrootExport = (function () {
         <h2 class="media-section-title">🎬 Video Edukasi (${vidList.length})</h2>
         <div class="media-catalog-grid">
           ${vidList.map((v) => {
-            const media = API.resolveVideoEmbed(v.youtube_url);
-            const thumbUrl = extractYouTubeThumb(v.youtube_url);
-            return `
+        const media = API.resolveVideoEmbed(v.youtube_url);
+        const thumbUrl = extractYouTubeThumb(v.youtube_url);
+        return `
               <article class="media-catalog-card">
                 <div class="media-img-box">
                   ${thumbUrl
-                    ? `<img src="${escapeHtml(thumbUrl)}" alt="Thumbnail ${escapeHtml(v.title)}">`
-                    : `<div style="text-align:center;padding:12px;color:#1b4332">
+            ? `<img src="${escapeHtml(thumbUrl)}" alt="Thumbnail ${escapeHtml(v.title)}">`
+            : `<div style="text-align:center;padding:12px;color:#1b4332">
                         <div style="font-size:22pt">🎬</div>
                         <div style="font-weight:700;font-size:10pt">${escapeHtml(media.platform)}</div>
                         <div style="font-size:8pt;color:#64746b">Tautan Video Eksternal</div>
                       </div>`
-                  }
+          }
                 </div>
                 <div>
                   <span class="badge-pill">${escapeHtml(media.platform)} • ${escapeHtml(v.category_tag || 'Video Edukasi')}${v.duration ? ' (' + escapeHtml(v.duration) + ')' : ''}</span>
@@ -767,7 +786,7 @@ window.RacketrootExport = (function () {
                 </div>
               </article>
             `;
-          }).join('')}
+      }).join('')}
         </div>
       `;
     }
@@ -777,8 +796,8 @@ window.RacketrootExport = (function () {
         <h2 class="media-section-title">📸 Galeri Foto Tanaman (${galList.length})</h2>
         <div class="media-catalog-grid">
           ${galList.map((g) => {
-            const imgUrl = resolveAbsUrl(g.image_url);
-            return `
+        const imgUrl = resolveAbsUrl(g.image_url);
+        return `
               <article class="media-catalog-card">
                 <div class="media-img-box">
                   ${imgUrl ? `<img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(g.title)}">` : '<span style="color:#64746b;font-size:8.5pt">Foto tidak tersedia</span>'}
@@ -790,13 +809,14 @@ window.RacketrootExport = (function () {
                 </div>
               </article>
             `;
-          }).join('')}
+      }).join('')}
         </div>
       `;
     }
 
     printHtmlDocument({
       docTitle: 'KATALOG GALERI MULTIMEDIA',
+      pdfFileName: buildPdfTitle(resolvedMenu, resolvedPlantName),
       subtitle: 'Infografis Ilmiah, Video Edukasi, dan Dokumentasi Foto Tanaman',
       metaLine: `${filterPlantName ? 'Tanaman: ' + filterPlantName + ' • ' : ''}Total: ${total} Item Media`,
       orientation: 'landscape',
