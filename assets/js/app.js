@@ -461,6 +461,10 @@
             <option value="">Semua Kategori</option>
             ${categories.map((c) => `<option value="${escapeHtml(c.id)}" ${STATE.plantCategory === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
           </select>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" id="ensikExportCsvBtn" class="btn btn-outline" style="padding:8px 14px;min-height:42px">📥 Download CSV</button>
+            <button type="button" id="ensikExportPdfBtn" class="btn btn-outline" style="padding:8px 14px;min-height:42px">🖨️ Cetak / PDF</button>
+          </div>
         </div>
 
         ${filtered.length ? `<div class="grid-3">${filtered.map(renderPlantCard).join('')}</div>`
@@ -479,6 +483,18 @@
       STATE.plantCategory = e.target.value;
       renderEnsiklopedia();
     });
+    const ensikCsvBtn = document.getElementById('ensikExportCsvBtn');
+    if (ensikCsvBtn && window.RacketrootExport) {
+      ensikCsvBtn.addEventListener('click', () => window.RacketrootExport.exportEncyclopediaCsv(filtered, STATE.data));
+    }
+    const ensikPdfBtn = document.getElementById('ensikExportPdfBtn');
+    if (ensikPdfBtn && window.RacketrootExport) {
+      ensikPdfBtn.addEventListener('click', () => {
+        const catObj = categories.find((c) => c.id === STATE.plantCategory);
+        const info = catObj ? `Kategori: ${catObj.name}` : '';
+        window.RacketrootExport.printEncyclopediaPdf(filtered, STATE.data, info);
+      });
+    }
   }
 
   // DETAIL TANAMAN
@@ -499,6 +515,7 @@
         <div style="margin-bottom:16px;display:flex;gap:10px;flex-wrap:wrap">
           <a href="#ensiklopedia" class="btn btn-outline">&larr; Kembali ke Ensiklopedia</a>
           <a href="#budidaya" id="jumpGuideBtn" class="btn btn-berry">🌱 Lihat Panduan Budidaya</a>
+          <button type="button" id="detailExportPdfBtn" class="btn btn-outline">🖨️ Cetak / PDF</button>
         </div>
 
         <div class="detail-hero">
@@ -594,6 +611,12 @@
     document.getElementById('jumpGuideBtn').addEventListener('click', () => {
       STATE.guidePlantId = plant.id;
     });
+    const detailPdfBtn = document.getElementById('detailExportPdfBtn');
+    if (detailPdfBtn && window.RacketrootExport) {
+      detailPdfBtn.addEventListener('click', () => {
+        window.RacketrootExport.printEncyclopediaPdf([plant], STATE.data, `Tanaman: ${plant.local_name}`);
+      });
+    }
   }
 
   // 3. PANDUAN BUDIDAYA
@@ -617,6 +640,10 @@
             <option value="">Semua Fase (${allGuides.length} Tahap)</option>
             ${phases.map((ph) => `<option value="${escapeHtml(ph)}" ${STATE.guidePhase === ph ? 'selected' : ''}>Fase ${escapeHtml(ph)}</option>`).join('')}
           </select>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-left:auto">
+            <button type="button" id="guideExportCsvBtn" class="btn btn-outline" style="padding:8px 14px;min-height:42px">📥 Download CSV</button>
+            <button type="button" id="guideExportPdfBtn" class="btn btn-outline" style="padding:8px 14px;min-height:42px">🖨️ Cetak / PDF</button>
+          </div>
         </div>
 
         <div class="step-list">
@@ -645,6 +672,20 @@
       STATE.guidePhase = e.target.value;
       renderBudidaya();
     });
+    const guideCsvBtn = document.getElementById('guideExportCsvBtn');
+    if (guideCsvBtn && window.RacketrootExport) {
+      guideCsvBtn.addEventListener('click', () => window.RacketrootExport.exportGuidesCsv(filtered, plants));
+    }
+    const guidePdfBtn = document.getElementById('guideExportPdfBtn');
+    if (guidePdfBtn && window.RacketrootExport) {
+      guidePdfBtn.addEventListener('click', () => {
+        const pObj = plants.find((p) => p.id === STATE.guidePlantId);
+        const infoParts = [];
+        if (pObj) infoParts.push(`Tanaman: ${pObj.local_name}`);
+        if (STATE.guidePhase) infoParts.push(`Fase: ${STATE.guidePhase}`);
+        window.RacketrootExport.printGuidesPdf(filtered, plants, infoParts.join(' • '));
+      });
+    }
   }
 
   // 4. GALERI MULTIMEDIA
@@ -734,6 +775,7 @@
             <option value="">Semua Tanaman</option>
             ${plants.map((p) => `<option value="${escapeHtml(p.id)}" ${STATE.mediaPlantId === p.id ? 'selected' : ''}>${escapeHtml(p.local_name)}</option>`).join('')}
           </select>
+          <button type="button" id="mediaExportPdfBtn" class="btn btn-outline" style="padding:8px 14px;min-height:42px;margin-left:auto">🖨️ Cetak / PDF Katalog</button>
         </div>
 
         ${contentHtml}
@@ -750,6 +792,18 @@
       STATE.mediaPlantId = e.target.value;
       renderMultimedia();
     });
+    const mediaPdfBtn = document.getElementById('mediaExportPdfBtn');
+    if (mediaPdfBtn && window.RacketrootExport) {
+      mediaPdfBtn.addEventListener('click', () => {
+        const pObj = plants.find((p) => p.id === STATE.mediaPlantId);
+        window.RacketrootExport.printMultimediaPdf({
+          infographics,
+          videos,
+          gallery,
+          filterPlantName: pObj ? pObj.local_name : 'Semua Tanaman'
+        });
+      });
+    }
   }
 
   // 5. ARTIKEL DAN PENGETAHUAN
