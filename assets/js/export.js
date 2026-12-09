@@ -404,6 +404,43 @@ window.RacketrootExport = (function () {
       word-break: break-all;
       text-decoration: underline;
     }
+
+    /* Galeri Foto Grid (3 Kolom, 50% Gambar Penuh Atas + 50% Teks Bawah) */
+    .photo-gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .photo-gallery-card {
+      border: 1px solid #dce6e0;
+      border-radius: 10px;
+      background: #fff;
+      overflow: hidden;
+      break-inside: avoid;
+      page-break-inside: avoid;
+      display: flex;
+      flex-direction: column;
+    }
+    .photo-gallery-media {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #f4f7f5;
+      overflow: hidden;
+    }
+    .photo-gallery-media img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .photo-gallery-body {
+      padding: 10px 12px 12px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
   </style>
 </head>
 <body>
@@ -789,17 +826,17 @@ window.RacketrootExport = (function () {
     if (galList.length) {
       bodyHtml += `
         <h2 class="media-section-title">📸 Galeri Foto Tanaman (${galList.length})</h2>
-        <div class="media-catalog-grid">
+        <div class="photo-gallery-grid">
           ${galList.map((g) => {
         const imgUrl = resolveAbsUrl(g.image_url);
         return `
-              <article class="media-catalog-card">
-                <div class="media-img-box">
-                  ${imgUrl ? `<img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(g.title)}">` : '<span style="color:#64746b;font-size:8.5pt">Foto tidak tersedia</span>'}
+              <article class="photo-gallery-card">
+                <div class="photo-gallery-media">
+                  ${imgUrl ? `<img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(g.title)}">` : '<span style="color:#64746b;font-size:8.5pt;display:flex;align-items:center;justify-content:center;height:100%">Foto tidak tersedia</span>'}
                 </div>
-                <div>
-                  <span class="badge-pill">${escapeHtml(g.photo_type || 'Foto')}${g.taken_date ? ' • ' + escapeHtml(g.taken_date) : ''}</span>
-                  <h3 class="sub-heading" style="margin:2px 0 4px">${escapeHtml(g.title)}</h3>
+                <div class="photo-gallery-body">
+                  <span class="badge-pill" style="width:fit-content">${escapeHtml(g.photo_type || 'Foto')}${g.taken_date ? ' • ' + escapeHtml(g.taken_date) : ''}</span>
+                  <h3 class="sub-heading" style="margin:2px 0 3px;font-size:10.5pt">${escapeHtml(g.title)}</h3>
                   <p class="media-caption">${escapeHtml(g.caption || '')}</p>
                 </div>
               </article>
