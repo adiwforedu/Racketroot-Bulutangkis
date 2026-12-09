@@ -27,7 +27,9 @@
   --transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-*, *::before, *::after {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
@@ -1034,8 +1036,13 @@ button {
   background: var(--green-primary);
 }
 
-.toast.error { background: var(--berry-red); }
-.toast.info { background: #264653; }
+.toast.error {
+  background: var(--berry-red);
+}
+
+.toast.info {
+  background: #264653;
+}
 
 /* Journal Toolbar & Export Checkbox */
 .journal-toolbar {
@@ -1566,6 +1573,7 @@ button {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
+
   html,
   body {
     width: 100% !important;
@@ -1574,6 +1582,7 @@ button {
     background: #fff !important;
     overflow: visible !important;
   }
+
   .app-sidebar,
   .app-topbar,
   .site-footer,
@@ -1581,31 +1590,37 @@ button {
   .toast-container {
     display: none !important;
   }
+
   .app-shell {
     display: block !important;
     width: 100% !important;
   }
+
   .app-main-wrap {
     padding: 0 !important;
     width: 100% !important;
     max-width: 100% !important;
   }
+
   .print-only-header {
     display: block !important;
     margin-bottom: 10px;
     border-bottom: 2px solid var(--green-dark);
     padding-bottom: 6px;
   }
+
   .print-only-header h2 {
     margin: 0 0 2px;
     font-size: 13pt;
     color: var(--green-dark);
   }
+
   .print-only-header p {
     margin: 0;
     font-size: 8.5pt;
     color: var(--text-muted);
   }
+
   .info-panel {
     box-shadow: none !important;
     border: 1px solid #d5e0d9 !important;
@@ -1614,43 +1629,53 @@ button {
     break-inside: auto !important;
     page-break-inside: auto !important;
   }
+
   .info-panel h3 {
     font-size: 10.5pt !important;
     margin-bottom: 8px !important;
   }
+
   .journal-stats-grid {
     grid-template-columns: repeat(4, 1fr) !important;
     gap: 8px !important;
     break-inside: avoid !important;
     page-break-inside: avoid !important;
   }
+
   .journal-stat-card {
     padding: 8px 10px !important;
     gap: 8px !important;
   }
+
   .journal-stat-value {
     font-size: 9.5pt !important;
   }
+
   .journal-stat-label {
     font-size: 7.5pt !important;
   }
+
   .table-wrap {
     overflow: visible !important;
     width: 100% !important;
   }
+
   .journal-rekap-table {
     width: 100% !important;
     table-layout: fixed !important;
     border-collapse: collapse !important;
     font-size: 8.2pt !important;
   }
+
   .journal-rekap-table thead {
     display: table-header-group !important;
   }
+
   .journal-rekap-table tr {
     break-inside: avoid !important;
     page-break-inside: avoid !important;
   }
+
   .journal-rekap-table th,
   .journal-rekap-table td {
     white-space: normal !important;
@@ -1662,23 +1687,43 @@ button {
     max-width: none !important;
     border: 1px solid #d5e0d9 !important;
   }
+
   .journal-rekap-table th {
     font-size: 8pt !important;
     background: #eaf4ed !important;
   }
+
   /* Distribusi lebar kolom WITH photos */
   .journal-rekap-table th:nth-child(1),
-  .journal-rekap-table td:nth-child(1) { width: 12%; }
+  .journal-rekap-table td:nth-child(1) {
+    width: 12%;
+  }
+
   .journal-rekap-table th:nth-child(2),
-  .journal-rekap-table td:nth-child(2) { width: 13%; text-align: center; }
+  .journal-rekap-table td:nth-child(2) {
+    width: 13%;
+    text-align: center;
+  }
+
   .journal-rekap-table th:nth-child(3),
-  .journal-rekap-table td:nth-child(3) { width: 14%; }
+  .journal-rekap-table td:nth-child(3) {
+    width: 14%;
+  }
+
   .journal-rekap-table th:nth-child(4),
-  .journal-rekap-table td:nth-child(4) { width: 13%; }
+  .journal-rekap-table td:nth-child(4) {
+    width: 13%;
+  }
+
   .journal-rekap-table th:nth-child(5),
-  .journal-rekap-table td:nth-child(5) { width: 12%; }
+  .journal-rekap-table td:nth-child(5) {
+    width: 12%;
+  }
+
   .journal-rekap-table th:nth-child(6),
-  .journal-rekap-table td:nth-child(6) { width: 36%; }
+  .journal-rekap-table td:nth-child(6) {
+    width: 36%;
+  }
 
   /* Distribusi lebar kolom WITHOUT photos */
   body.print-no-photos .journal-photo-col,
@@ -1686,58 +1731,81 @@ button {
   body.print-no-photos .journal-photo-print {
     display: none !important;
   }
+
   body.print-no-photos .journal-rekap-table th:nth-child(1),
-  body.print-no-photos .journal-rekap-table td:nth-child(1) { width: 13%; }
+  body.print-no-photos .journal-rekap-table td:nth-child(1) {
+    width: 13%;
+  }
+
   body.print-no-photos .journal-rekap-table th:nth-child(3),
-  body.print-no-photos .journal-rekap-table td:nth-child(3) { width: 15%; }
+  body.print-no-photos .journal-rekap-table td:nth-child(3) {
+    width: 15%;
+  }
+
   body.print-no-photos .journal-rekap-table th:nth-child(4),
-  body.print-no-photos .journal-rekap-table td:nth-child(4) { width: 14%; }
+  body.print-no-photos .journal-rekap-table td:nth-child(4) {
+    width: 14%;
+  }
+
   body.print-no-photos .journal-rekap-table th:nth-child(5),
-  body.print-no-photos .journal-rekap-table td:nth-child(5) { width: 13%; }
+  body.print-no-photos .journal-rekap-table td:nth-child(5) {
+    width: 13%;
+  }
+
   body.print-no-photos .journal-rekap-table th:nth-child(6),
-  body.print-no-photos .journal-rekap-table td:nth-child(6) { width: 45%; }
+  body.print-no-photos .journal-rekap-table td:nth-child(6) {
+    width: 45%;
+  }
 
   .journal-thumb-btn {
     border: 1px solid #ccd8d0 !important;
     border-radius: 6px !important;
     max-width: 100% !important;
   }
+
   .journal-rekap-thumb {
     width: 72px !important;
     height: 54px !important;
     max-width: 100% !important;
     object-fit: cover !important;
   }
+
   .journal-rekap-no-photo {
     width: 64px !important;
     height: 44px !important;
     margin: 0 auto !important;
     font-size: 7pt !important;
   }
+
   .timeline-item,
   .chart-box {
     break-inside: avoid !important;
     page-break-inside: avoid !important;
   }
+
   .journal-timeline-thumb {
     width: 78px !important;
     height: 58px !important;
   }
+
   .journal-photo-grid {
     grid-template-columns: repeat(2, 1fr) !important;
     gap: 10px !important;
   }
+
   .journal-photo-grid .card {
     break-inside: avoid !important;
     page-break-inside: avoid !important;
     box-shadow: none !important;
     border: 1px solid #d5e0d9 !important;
   }
+
   .journal-photo-grid .card-media {
     aspect-ratio: 4/3 !important;
     max-height: 175px !important;
     background: #f9fbf9 !important;
   }
+
   .journal-photo-grid .card-media img {
     object-fit: contain !important;
   }
@@ -1750,29 +1818,36 @@ button {
     break-inside: avoid !important;
     page-break-inside: avoid !important;
   }
+
   .schedule-hero h2 {
     font-size: 13pt !important;
     margin-bottom: 3px !important;
   }
+
   .schedule-hero p {
     font-size: 8.5pt !important;
   }
+
   .schedule-mini-stat {
     padding: 6px 10px !important;
     min-width: 86px !important;
   }
+
   .schedule-mini-stat strong {
     font-size: 9.5pt !important;
   }
+
   .schedule-week-bar {
     display: none !important;
   }
+
   .schedule-grid {
     display: grid !important;
     grid-template-columns: repeat(2, 1fr) !important;
     gap: 10px !important;
     align-items: start !important;
   }
+
   .schedule-day-card {
     display: block !important;
     box-shadow: none !important;
@@ -1781,34 +1856,42 @@ button {
     page-break-inside: avoid !important;
     margin-bottom: 0 !important;
   }
+
   .schedule-day-header {
     padding: 9px 12px !important;
     break-after: avoid !important;
     page-break-after: avoid !important;
   }
+
   .schedule-day-header h3 {
     font-size: 11pt !important;
   }
+
   .schedule-member-list {
     padding: 8px 12px !important;
     gap: 5px !important;
   }
+
   .schedule-member-item {
     padding: 4px 8px !important;
     font-size: 8.5pt !important;
     break-inside: avoid !important;
   }
+
   .schedule-member-num {
     width: 20px !important;
     height: 20px !important;
     font-size: 7.5pt !important;
   }
+
   .schedule-member-name {
     font-size: 8.5pt !important;
   }
+
   .schedule-member-class {
     font-size: 7.5pt !important;
   }
+
   .schedule-task-box {
     padding: 8px 12px !important;
     font-size: 8pt !important;
@@ -1821,6 +1904,7 @@ button {
   .app-shell {
     grid-template-columns: 1fr;
   }
+
   .app-sidebar {
     position: fixed;
     left: -280px;
@@ -1830,13 +1914,16 @@ button {
     transition: left 0.25s ease;
     box-shadow: var(--shadow-md);
   }
+
   .app-sidebar.open {
     left: 0;
   }
+
   .sidebar-close-btn {
     display: inline-grid;
     place-items: center;
   }
+
   .sidebar-backdrop.open {
     display: block;
     position: fixed;
@@ -1844,12 +1931,15 @@ button {
     background: rgba(0, 0, 0, 0.35);
     z-index: 150;
   }
+
   .mobile-toggle {
     display: inline-flex;
   }
+
   .plantify-row {
     grid-template-columns: 1fr;
   }
+
   .detail-hero {
     grid-template-columns: 1fr;
   }
@@ -1866,31 +1956,37 @@ button {
     gap: 10px;
     margin-bottom: 16px;
   }
+
   .topbar-left {
     flex: 1;
     min-width: 0;
   }
+
   .topbar-greeting {
     font-size: 1.1rem;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
+
   .topbar-sub {
     font-size: 0.78rem;
   }
+
   .topbar-right {
     width: 100%;
     display: flex;
     gap: 8px;
     align-items: center;
   }
+
   .topbar-search {
     flex: 1;
     width: auto;
     min-width: 0;
     height: 38px;
   }
+
   .btn-admin-entry {
     height: 38px;
     padding: 0 12px;
@@ -1916,9 +2012,11 @@ button {
     padding: 22px 18px;
     min-height: 180px;
   }
+
   .plantify-banner h1 {
     font-size: 1.2rem;
   }
+
   .plantify-banner p {
     font-size: 0.85rem;
     margin-bottom: 14px;
@@ -1929,10 +2027,12 @@ button {
     padding: 16px;
     min-height: auto;
   }
+
   .lime-stat-item {
     padding: 8px 10px;
     gap: 8px;
   }
+
   .lime-stat-item strong {
     font-size: 1rem;
   }
@@ -1943,11 +2043,13 @@ button {
     padding: 10px;
     align-items: flex-start;
   }
+
   .activity-thumb {
     width: 42px;
     height: 42px;
     flex-shrink: 0;
   }
+
   .activity-item strong {
     white-space: normal !important;
     overflow: visible !important;
@@ -1963,6 +2065,7 @@ button {
   .section-header {
     margin-bottom: 10px;
   }
+
   .section-title {
     font-size: 1.05rem;
   }
@@ -1973,6 +2076,7 @@ button {
     gap: 8px;
     padding: 12px;
   }
+
   .filter-bar .search-input,
   .filter-bar .input-control {
     width: 100%;
@@ -1990,6 +2094,7 @@ button {
   .tabs {
     gap: 6px;
   }
+
   .tab-btn {
     font-size: 0.82rem;
     padding: 8px 12px;
@@ -2003,6 +2108,7 @@ button {
     font-size: 0.8rem;
     text-align: center;
   }
+
   .footer-links {
     justify-content: center;
   }
@@ -2011,30 +2117,38 @@ button {
   .journal-stats-grid {
     grid-template-columns: repeat(2, 1fr);
   }
+
   .journal-toolbar {
     flex-direction: column;
     align-items: stretch;
   }
+
   .journal-filters,
   .journal-export-actions {
     width: 100%;
   }
+
   .journal-filters .input-control {
     flex: 1;
     min-width: 0;
   }
+
   .public-form-grid {
     grid-template-columns: 1fr;
   }
+
   .timeline-item-inner {
     flex-direction: column;
   }
+
   .schedule-grid {
     grid-template-columns: 1fr;
   }
+
   .schedule-hero {
     padding: 18px 16px;
   }
+
   .schedule-hero h2 {
     font-size: 1.18rem;
   }
@@ -2045,16 +2159,20 @@ button {
   .app-main-wrap {
     padding: 10px 8px;
   }
+
   .topbar-greeting {
     font-size: 0.98rem;
   }
+
   .btn-admin-entry {
     font-size: 0.75rem;
     padding: 0 8px;
   }
+
   .plantify-banner {
     padding: 18px 14px;
   }
+
   .lime-stats-nums {
     grid-template-columns: repeat(2, 1fr);
     gap: 8px;
