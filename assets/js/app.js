@@ -803,9 +803,9 @@
           galeri: 'Galeri Foto'
         };
         window.RacketrootExport.printMultimediaPdf({
-          infographics,
-          videos,
-          gallery,
+          infographics: STATE.mediaTab === 'infografis' ? infographics : [],
+          videos: STATE.mediaTab === 'video' ? videos : [],
+          gallery: STATE.mediaTab === 'galeri' ? gallery : [],
           filterPlantName: pObj ? pObj.local_name : 'Semua Tanaman',
           menuLabel: tabLabelMap[STATE.mediaTab] || 'Galeri Multimedia'
         });
@@ -1598,7 +1598,18 @@
     });
 
     const printBtn = document.getElementById('schPrintBtn');
-    if (printBtn) printBtn.addEventListener('click', () => window.print());
+    if (printBtn) {
+      printBtn.addEventListener('click', () => {
+        const prevTitle = document.title;
+        document.title = `Racketroot - Jadwal Piket - ${STATE.scheduleWeek || 'Minggu Pertama'}`;
+        const cleanup = () => {
+          document.title = prevTitle;
+          window.removeEventListener('afterprint', cleanup);
+        };
+        window.addEventListener('afterprint', cleanup);
+        window.print();
+      });
+    }
 
     const addBtn = document.getElementById('schAddBtn');
     if (addBtn) addBtn.addEventListener('click', () => requireEditorAccess(() => openScheduleFormModal(null, STATE.scheduleWeek)));

@@ -815,10 +815,10 @@ window.RacketrootExport = (function () {
     }
 
     printHtmlDocument({
-      docTitle: 'KATALOG GALERI MULTIMEDIA',
+      docTitle: `RACKETROOT – ${resolvedMenu}`,
       pdfFileName: buildPdfTitle(resolvedMenu, resolvedPlantName),
-      subtitle: 'Infografis Ilmiah, Video Edukasi, dan Dokumentasi Foto Tanaman',
-      metaLine: `${filterPlantName ? 'Tanaman: ' + filterPlantName + ' • ' : ''}Total: ${total} Item Media`,
+      subtitle: `${resolvedMenu} • Pembelajaran & Dokumentasi Tanaman`,
+      metaLine: `${filterPlantName ? 'Tanaman: ' + filterPlantName + ' • ' : ''}Total: ${total} Item`,
       orientation: 'landscape',
       bodyHtml
     });

@@ -147,7 +147,14 @@ window.RacketrootJournal = (function () {
     URL.revokeObjectURL(url);
   }
 
-  function printJournal(includePhotos, plantFilterName) {
+  const JOURNAL_TAB_TITLES = {
+    riwayat: 'RACKETROOT – Rekap Jurnal',
+    grafik: 'RACKETROOT – Grafik Pertumbuhan',
+    timeline: 'RACKETROOT – Timeline Perkembangan',
+    galeri: 'RACKETROOT – Galeri Foto'
+  };
+
+  function printJournal(includePhotos, plantFilterName, activeTab) {
     if (!includePhotos) {
       document.body.classList.add('print-no-photos');
     } else {
@@ -155,7 +162,14 @@ window.RacketrootJournal = (function () {
     }
     const prevTitle = document.title;
     const plantLabel = String(plantFilterName || 'Semua Tanaman').trim();
-    document.title = `Racketroot - Jurnal Pertumbuhan - ${plantLabel}`;
+    const tabNameMap = {
+      riwayat: 'Rekap Jurnal',
+      grafik: 'Grafik Pertumbuhan',
+      timeline: 'Timeline Perkembangan',
+      galeri: 'Galeri Foto'
+    };
+    const menuLabel = tabNameMap[activeTab] || 'Jurnal Pertumbuhan';
+    document.title = `Racketroot - ${menuLabel} - ${plantLabel}`;
 
     const cleanup = () => {
       document.title = prevTitle;
@@ -365,7 +379,7 @@ window.RacketrootJournal = (function () {
     } else {
       const withPhotos = filtered.filter((r) => normalizeImg(r.photo_url));
       tabBody = withPhotos.length ? `
-        <div class="grid-3">
+        <div class="grid-3 journal-photo-grid">
           ${withPhotos.map((r) => {
         const photoSrc = normalizeImg(r.photo_url);
         return `
@@ -385,9 +399,11 @@ window.RacketrootJournal = (function () {
       ` : '<p style="color:var(--text-muted)">Belum ada dokumentasi foto perkembangan yang tersimpan.</p>';
     }
 
+    const activePrintTitle = JOURNAL_TAB_TITLES[JSTATE.activeTab] || 'RACKETROOT – Rekap Jurnal';
+
     container.innerHTML = `
       <div class="print-only-header">
-        <h2>🌱 RACKETROOT — Rekap Jurnal Pertumbuhan Tanaman</h2>
+        <h2>🌱 ${escapeHtml(activePrintTitle)}</h2>
         <p>Dicetak pada: ${new Date().toLocaleDateString('id-ID', { dateStyle: 'long' })} • Tanaman: ${escapeHtml(JSTATE.filterPlant || 'Semua')} • Kode: ${escapeHtml(JSTATE.filterCode || 'Semua')} • Total Catatan: ${filtered.length}</p>
       </div>
 
@@ -450,7 +466,7 @@ window.RacketrootJournal = (function () {
     document.getElementById('jExportCsvBtn').addEventListener('click', () => exportToCsv(filtered, JSTATE.includePhotosInExport));
     document.getElementById('jPrintPdfBtn').addEventListener('click', () => {
       const selectedPlant = JSTATE.filterPlant || (filtered.length === 1 ? filtered[0].plant_name : 'Semua Tanaman');
-      printJournal(JSTATE.includePhotosInExport, selectedPlant);
+      printJournal(JSTATE.includePhotosInExport, selectedPlant, JSTATE.activeTab);
     });
 
     const addBtn = document.getElementById('jAddBtn');
