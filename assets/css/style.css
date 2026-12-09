@@ -1711,6 +1711,97 @@ button {
     width: 78px !important;
     height: 58px !important;
   }
+  .journal-photo-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 10px !important;
+  }
+  .journal-photo-grid .card {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    box-shadow: none !important;
+    border: 1px solid #d5e0d9 !important;
+  }
+  .journal-photo-grid .card-media {
+    aspect-ratio: 4/3 !important;
+    max-height: 175px !important;
+    background: #f9fbf9 !important;
+  }
+  .journal-photo-grid .card-media img {
+    object-fit: contain !important;
+  }
+
+  /* Jadwal Piket Ekskul Print Layout & Smart Page-Break */
+  .schedule-hero {
+    padding: 12px 16px !important;
+    margin-bottom: 10px !important;
+    box-shadow: none !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  .schedule-hero h2 {
+    font-size: 13pt !important;
+    margin-bottom: 3px !important;
+  }
+  .schedule-hero p {
+    font-size: 8.5pt !important;
+  }
+  .schedule-mini-stat {
+    padding: 6px 10px !important;
+    min-width: 86px !important;
+  }
+  .schedule-mini-stat strong {
+    font-size: 9.5pt !important;
+  }
+  .schedule-week-bar {
+    display: none !important;
+  }
+  .schedule-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 10px !important;
+    align-items: start !important;
+  }
+  .schedule-day-card {
+    display: block !important;
+    box-shadow: none !important;
+    border: 1px solid #c9dad0 !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    margin-bottom: 0 !important;
+  }
+  .schedule-day-header {
+    padding: 9px 12px !important;
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+  }
+  .schedule-day-header h3 {
+    font-size: 11pt !important;
+  }
+  .schedule-member-list {
+    padding: 8px 12px !important;
+    gap: 5px !important;
+  }
+  .schedule-member-item {
+    padding: 4px 8px !important;
+    font-size: 8.5pt !important;
+    break-inside: avoid !important;
+  }
+  .schedule-member-num {
+    width: 20px !important;
+    height: 20px !important;
+    font-size: 7.5pt !important;
+  }
+  .schedule-member-name {
+    font-size: 8.5pt !important;
+  }
+  .schedule-member-class {
+    font-size: 7.5pt !important;
+  }
+  .schedule-task-box {
+    padding: 8px 12px !important;
+    font-size: 8pt !important;
+    break-inside: avoid !important;
+  }
 }
 
 /* Responsive Breakpoints */
