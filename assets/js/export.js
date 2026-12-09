@@ -420,11 +420,6 @@ window.RacketrootExport = (function () {
   </header>
 
   <main>${bodyHtml}</main>
-
-  <footer class="doc-footer-note">
-    <span>Dokumen resmi dicetak dari aplikasi RACKETROOT</span>
-    <span>${escapeHtml(printDate)}</span>
-  </footer>
 </body>
 </html>`;
 
