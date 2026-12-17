@@ -1369,6 +1369,74 @@ button {
   border-color: var(--green-primary);
 }
 
+/* 4 Panel Form Jurnal & Detail Modal */
+.journal-form-panel {
+  background: var(--bg-page);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+}
+
+.journal-panel-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--green-dark);
+  margin-bottom: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.journal-detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.journal-detail-panels {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.journal-detail-panels .journal-form-panel {
+  margin-bottom: 0;
+}
+
+.journal-detail-kv {
+  display: grid;
+  gap: 8px;
+}
+
+.journal-detail-kv > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.journal-detail-kv small {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.journal-detail-kv strong {
+  font-size: 0.86rem;
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+.journal-print-select {
+  padding: 6px 10px;
+  min-height: 38px;
+  font-size: 0.82rem;
+  width: auto;
+}
+
 /* Jadwal Piket Ekskul Bulutangkis */
 .schedule-hero {
   background: linear-gradient(135deg, var(--green-dark), var(--green-primary));
@@ -1777,6 +1845,20 @@ button {
     font-size: 7pt !important;
   }
 
+  body.print-portrait .journal-rekap-table {
+    font-size: 7.3pt !important;
+  }
+
+  body.print-portrait .journal-rekap-table th,
+  body.print-portrait .journal-rekap-table td {
+    padding: 4px 5px !important;
+  }
+
+  body.print-portrait .journal-rekap-thumb {
+    width: 54px !important;
+    height: 40px !important;
+  }
+
   .timeline-item,
   .chart-box {
     break-inside: avoid !important;
@@ -2134,6 +2216,9 @@ button {
   }
 
   .public-form-grid {
+    grid-template-columns: 1fr;
+  }
+  .journal-detail-panels {
     grid-template-columns: 1fr;
   }
 
