@@ -12,7 +12,9 @@ window.RacketrootJournal = (function () {
     filterPlant: '',
     filterCode: '',
     activeTab: 'riwayat', // riwayat | grafik | timeline | galeri
-    includePhotosInExport: true
+    includePhotosInExport: true,
+    paperSize: 'A4', // A4 | A3 | A5 | Letter | Legal
+    orientation: 'landscape' // landscape | portrait
   };
 
   function calcAgeDays(plantingDate, obsDate) {
@@ -119,9 +121,10 @@ window.RacketrootJournal = (function () {
     }
     const headers = [
       'id', 'observation_date', 'plant_name', 'plant_code', 'planting_date',
-      'plant_age_days', 'plant_condition', 'height_cm', 'leaf_count',
-      'stem_leaf_condition', 'flower_fruit_condition', 'media_condition',
-      'watering_status', 'fertilizing_status', 'care_actions',
+      'plant_age_days', 'weather_condition', 'temperature_c', 'media_moisture', 'media_condition',
+      'growth_phase', 'plant_condition', 'height_cm', 'leaf_count',
+      'stem_leaf_condition', 'flower_fruit_condition',
+      'watering_status', 'weeding_status', 'fertilizing_status', 'care_actions',
       'pest_disease', 'issues_found', 'handling_actions', 'progress_notes', 'observer_name'
     ];
     if (includePhotos) {
@@ -154,14 +157,9 @@ window.RacketrootJournal = (function () {
     galeri: 'RACKETROOT – Galeri Foto'
   };
 
-  function printJournal(includePhotos, plantFilterName, activeTab) {
-    if (!includePhotos) {
-      document.body.classList.add('print-no-photos');
-    } else {
-      document.body.classList.remove('print-no-photos');
-    }
-    const prevTitle = document.title;
-    const plantLabel = String(plantFilterName || 'Semua Tanaman').trim();
+  const ALLOWED_PAPER_SIZES = ['A4', 'A3', 'A5', 'Letter', 'Legal'];
+
+  function buildJournalPdfFilename(plantFilterName, codeFilter, activeTab, records) {
     const tabNameMap = {
       riwayat: 'Rekap Jurnal',
       grafik: 'Grafik Pertumbuhan',
@@ -169,11 +167,75 @@ window.RacketrootJournal = (function () {
       galeri: 'Galeri Foto'
     };
     const menuLabel = tabNameMap[activeTab] || 'Jurnal Pertumbuhan';
-    document.title = `Racketroot - ${menuLabel} - ${plantLabel}`;
+    const plantLabel = String(plantFilterName || 'Semua Tanaman').trim();
+    const codePart = codeFilter ? ` (${String(codeFilter).trim()})` : '';
+    const dates = (records || [])
+      .map((r) => String(r.observation_date || '').trim())
+      .filter(Boolean)
+      .sort();
+    let periodPart = '';
+    if (dates.length === 1) {
+      periodPart = ` - ${dates[0]}`;
+    } else if (dates.length >= 2) {
+      periodPart = dates[0] === dates[dates.length - 1]
+        ? ` - ${dates[0]}`
+        : ` - ${dates[0]} sd ${dates[dates.length - 1]}`;
+    }
+    return `Racketroot - ${menuLabel} - ${plantLabel}${codePart}${periodPart}`;
+  }
+
+  function applyDynamicJournalPageRule(paperSize, orientation) {
+    const validPaper = ALLOWED_PAPER_SIZES.includes(paperSize) ? paperSize : 'A4';
+    const validOrient = orientation === 'portrait' ? 'portrait' : 'landscape';
+    const marginVal = validPaper === 'A5' ? '10mm 11mm 14mm 11mm' : '12mm 14mm 16mm 14mm';
+
+    let styleEl = document.getElementById('journalDynamicPageStyle');
+    if (!styleEl && document.head) {
+      styleEl = document.createElement('style');
+      styleEl.id = 'journalDynamicPageStyle';
+      document.head.appendChild(styleEl);
+    }
+    if (styleEl) {
+      styleEl.textContent = `@page {
+  size: ${validPaper} ${validOrient};
+  margin: ${marginVal};
+  @bottom-left {
+    content: "RACKETROOT • Ensiklopedia Digital Tanaman";
+    font-family: 'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif;
+    font-size: 8pt;
+    color: #64746b;
+  }
+  @bottom-right {
+    content: "Halaman " counter(page) " dari " counter(pages);
+    font-family: 'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif;
+    font-size: 8pt;
+    color: #64746b;
+  }
+}`;
+    }
+    return { validPaper, validOrient };
+  }
+
+  function printJournal(includePhotos, plantFilterName, activeTab, codeFilter, records) {
+    if (!includePhotos) {
+      document.body.classList.add('print-no-photos');
+    } else {
+      document.body.classList.remove('print-no-photos');
+    }
+    const { validOrient } = applyDynamicJournalPageRule(JSTATE.paperSize, JSTATE.orientation);
+    if (validOrient === 'portrait') {
+      document.body.classList.add('print-portrait');
+    } else {
+      document.body.classList.remove('print-portrait');
+    }
+
+    const prevTitle = document.title;
+    document.title = buildJournalPdfFilename(plantFilterName, codeFilter, activeTab, records);
 
     const cleanup = () => {
       document.title = prevTitle;
       document.body.classList.remove('print-no-photos');
+      document.body.classList.remove('print-portrait');
       window.removeEventListener('afterprint', cleanup);
     };
     window.addEventListener('afterprint', cleanup);
@@ -317,19 +379,24 @@ window.RacketrootJournal = (function () {
                     <td>
                       <span class="badge">${escapeHtml(r.plant_condition || '-')}</span><br>
                       <small style="color:var(--text-muted)">${r.plant_age_days !== '' && r.plant_age_days !== undefined ? 'Umur ' + escapeHtml(r.plant_age_days) + ' hr' : '-'}</small>
+                      ${r.growth_phase ? `<br><small style="color:var(--green-primary);font-weight:600">${escapeHtml(r.growth_phase)}</small>` : ''}
                     </td>
                     <td style="white-space:nowrap">
                       <strong>${isValidMetric(r.height_cm) ? escapeHtml(r.height_cm) + ' cm' : '-'}</strong><br>
                       <small>${isValidMetric(r.leaf_count) ? escapeHtml(r.leaf_count) + ' helai daun' : 'Daun: -'}</small>
+                      ${r.stem_leaf_condition ? `<br><small style="color:var(--text-muted);white-space:normal">${escapeHtml(r.stem_leaf_condition)}</small>` : ''}
                     </td>
                     <td class="journal-notes-cell">
-                      <small><strong>Siram:</strong> ${escapeHtml(r.watering_status || '-')} | <strong>Pupuk:</strong> ${escapeHtml(r.fertilizing_status || '-')}</small>
+                      ${(r.weather_condition || r.temperature_c !== '' && r.temperature_c !== undefined || r.media_moisture) ? `<small><strong>Lingkungan:</strong> ${[r.weather_condition, (r.temperature_c !== '' && r.temperature_c !== undefined ? r.temperature_c + '°C' : ''), r.media_moisture].filter(Boolean).map(escapeHtml).join(' • ')}</small><br>` : ''}
+                      <small><strong>Siram:</strong> ${escapeHtml(r.watering_status || '-')} | <strong>Pupuk:</strong> ${escapeHtml(r.fertilizing_status || '-')}${r.weeding_status ? ` | <strong>Siang:</strong> ${escapeHtml(r.weeding_status)}` : ''}</small>
                       ${r.care_actions ? `<br><small><strong>Rawat:</strong> ${escapeHtml(r.care_actions)}</small>` : ''}
                       ${r.pest_disease ? `<br><small style="color:var(--berry-red)"><strong>⚠️ Hama:</strong> ${escapeHtml(r.pest_disease)}</small>` : ''}
+                      ${r.issues_found ? `<br><small style="color:#9a3412"><strong>Gejala:</strong> ${escapeHtml(r.issues_found)}</small>` : ''}
                       ${r.progress_notes ? `<br><small style="color:var(--text-muted)">${escapeHtml(r.progress_notes)}</small>` : ''}
                     </td>
                     <td class="no-print">
                       <div class="action-btns">
+                        ${cb.onViewDetail ? `<button type="button" class="btn-sm" data-jdetail="${escapeHtml(r.id)}">Detail</button>` : ''}
                         <button class="btn-sm edit" data-jedit="${escapeHtml(r.id)}">Edit</button>
                         <button class="btn-sm del" data-jdel="${escapeHtml(r.id)}">Hapus</button>
                       </div>
@@ -366,7 +433,8 @@ window.RacketrootJournal = (function () {
                       <strong>📅 ${escapeHtml(r.observation_date)} — ${escapeHtml(r.plant_name)} (${escapeHtml(r.plant_code || '-')})</strong>
                       <span class="badge">${escapeHtml(r.plant_condition)} • Umur ${escapeHtml(r.plant_age_days || '-')} hari</span>
                     </div>
-                    <p style="margin:8px 0 4px;font-size:0.9rem">Tinggi: <strong>${isValidMetric(r.height_cm) ? escapeHtml(r.height_cm) + ' cm' : '-'}</strong> | Daun: <strong>${isValidMetric(r.leaf_count) ? escapeHtml(r.leaf_count) + ' helai' : '-'}</strong> | Media: ${escapeHtml(r.media_condition || '-')}</p>
+                    <p style="margin:8px 0 4px;font-size:0.9rem">Tinggi: <strong>${isValidMetric(r.height_cm) ? escapeHtml(r.height_cm) + ' cm' : '-'}</strong> | Daun: <strong>${isValidMetric(r.leaf_count) ? escapeHtml(r.leaf_count) + ' helai' : '-'}</strong>${r.growth_phase ? ` | Fase: <strong>${escapeHtml(r.growth_phase)}</strong>` : ''} | Media: ${escapeHtml(r.media_condition || '-')}</p>
+                    ${(r.weather_condition || r.temperature_c !== '' && r.temperature_c !== undefined || r.media_moisture) ? `<p style="margin:3px 0;font-size:0.86rem;color:var(--text-muted)">🌤️ Lingkungan: ${[r.weather_condition, (r.temperature_c !== '' && r.temperature_c !== undefined ? r.temperature_c + '°C' : ''), r.media_moisture].filter(Boolean).map(escapeHtml).join(' • ')}</p>` : ''}
                     ${r.pest_disease ? `<p style="margin:4px 0;font-size:0.88rem;color:var(--berry-red)">⚠️ Gangguan: ${escapeHtml(r.pest_disease)} — Penanganan: ${escapeHtml(r.handling_actions || '-')}</p>` : ''}
                     <p style="margin:4px 0 0;font-size:0.9rem;color:var(--text-muted)">${escapeHtml(r.progress_notes || '')}</p>
                   </div>
@@ -424,6 +492,13 @@ window.RacketrootJournal = (function () {
             <input type="checkbox" id="jIncludePhotosCheck" ${JSTATE.includePhotosInExport ? 'checked' : ''}>
             <span>Sertakan Foto/Gambar</span>
           </label>
+          <select id="jPrintPaperSize" class="input-control journal-print-select" aria-label="Ukuran kertas PDF" title="Ukuran kertas cetak PDF">
+            ${ALLOWED_PAPER_SIZES.map((sz) => `<option value="${sz}" ${JSTATE.paperSize === sz ? 'selected' : ''}>${sz}</option>`).join('')}
+          </select>
+          <select id="jPrintOrientation" class="input-control journal-print-select" aria-label="Orientasi kertas PDF" title="Orientasi cetak PDF">
+            <option value="landscape" ${JSTATE.orientation === 'landscape' ? 'selected' : ''}>Landscape</option>
+            <option value="portrait" ${JSTATE.orientation === 'portrait' ? 'selected' : ''}>Portrait</option>
+          </select>
           <button type="button" id="jExportCsvBtn" class="btn btn-outline" style="padding:8px 14px;min-height:38px">📥 Download CSV</button>
           <button type="button" id="jPrintPdfBtn" class="btn btn-outline" style="padding:8px 14px;min-height:38px">🖨️ Cetak / PDF</button>
           <button type="button" id="jAddBtn" class="btn btn-berry" style="padding:8px 16px;min-height:38px">+ Tambah Jurnal</button>
@@ -463,10 +538,19 @@ window.RacketrootJournal = (function () {
       });
     }
 
+    const paperSel = document.getElementById('jPrintPaperSize');
+    if (paperSel) {
+      paperSel.addEventListener('change', (e) => { JSTATE.paperSize = e.target.value; });
+    }
+    const orientSel = document.getElementById('jPrintOrientation');
+    if (orientSel) {
+      orientSel.addEventListener('change', (e) => { JSTATE.orientation = e.target.value; });
+    }
+
     document.getElementById('jExportCsvBtn').addEventListener('click', () => exportToCsv(filtered, JSTATE.includePhotosInExport));
     document.getElementById('jPrintPdfBtn').addEventListener('click', () => {
       const selectedPlant = JSTATE.filterPlant || (filtered.length === 1 ? filtered[0].plant_name : 'Semua Tanaman');
-      printJournal(JSTATE.includePhotosInExport, selectedPlant, JSTATE.activeTab);
+      printJournal(JSTATE.includePhotosInExport, selectedPlant, JSTATE.activeTab, JSTATE.filterCode, filtered);
     });
 
     const addBtn = document.getElementById('jAddBtn');
@@ -497,6 +581,12 @@ window.RacketrootJournal = (function () {
       });
     });
 
+    container.querySelectorAll('[data-jdetail]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const rec = allJournals.find((x) => x.id === btn.dataset.jdetail);
+        if (rec && cb.onViewDetail) cb.onViewDetail(rec);
+      });
+    });
     container.querySelectorAll('[data-jedit]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const rec = allJournals.find((x) => x.id === btn.dataset.jedit);

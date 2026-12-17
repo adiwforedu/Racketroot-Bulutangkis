@@ -1144,6 +1144,7 @@
     window.RacketrootJournal.render(appRoot, STATE.data, {
       isPublicMode: true,
       onOpenPhoto: (url, title) => openPhotoModal(url, title),
+      onViewDetail: (rec) => openJournalDetailModal(rec),
       openCreateJournal: (plants) => requireEditorAccess(() => openJournalFormModal(null, plants)),
       openEditJournal: (rec, plants) => requireEditorAccess(() => openJournalFormModal(rec, plants)),
       deleteJournal: (id) => {
@@ -1152,6 +1153,82 @@
         openSuperadminDeleteModal('Plant_Journals', id, label, () => renderJurnal());
       }
     });
+  }
+
+  function openJournalDetailModal(rec) {
+    if (!rec) return;
+    const J = window.RacketrootJournal;
+    const normalizeImg = API.normalizeImageUrl || API.sanitizeUrl;
+    const photoSrc = normalizeImg(rec.photo_url);
+    const showVal = (v, suffix = '') => (v !== undefined && v !== null && String(v).trim() !== '' ? `${escapeHtml(v)}${suffix}` : '-');
+    const hTxt = J && J.isValidMetric(rec.height_cm) ? `${escapeHtml(rec.height_cm)} cm` : '-';
+    const lTxt = J && J.isValidMetric(rec.leaf_count) ? `${escapeHtml(rec.leaf_count)} helai` : '-';
+
+    openModal(`📓 Detail Jurnal • ${rec.plant_name || ''} (${rec.plant_code || '-'})`, `
+      <div class="journal-detail-meta">
+        <span class="badge">${escapeHtml(rec.observation_date || '-')}</span>
+        <span class="badge">${escapeHtml(rec.plant_condition || '-')}</span>
+        ${rec.growth_phase ? `<span class="badge">${escapeHtml(rec.growth_phase)}</span>` : ''}
+        ${rec.plant_age_days !== '' && rec.plant_age_days !== undefined ? `<span class="badge">Umur ${escapeHtml(rec.plant_age_days)} hari</span>` : ''}
+        ${rec.observer_name ? `<span style="font-size:0.84rem;color:var(--text-muted)">✍️ ${escapeHtml(rec.observer_name)}</span>` : ''}
+      </div>
+
+      ${photoSrc ? `
+        <div style="margin:12px 0;text-align:center">
+          <img src="${escapeHtml(photoSrc)}" alt="${escapeHtml(rec.plant_name)}" style="max-height:240px;max-width:100%;border-radius:12px;object-fit:contain;border:1px solid var(--border-color)">
+        </div>
+      ` : ''}
+
+      <div class="journal-detail-panels">
+        <div class="journal-form-panel">
+          <div class="journal-panel-title"><span>🌤️</span> 1. Kondisi Lingkungan</div>
+          <div class="journal-detail-kv">
+            <div><small>Cuaca</small><strong>${showVal(rec.weather_condition)}</strong></div>
+            <div><small>Suhu</small><strong>${showVal(rec.temperature_c, ' °C')}</strong></div>
+            <div><small>Kelembapan Media</small><strong>${showVal(rec.media_moisture)}</strong></div>
+            <div><small>Kondisi Media Tanam</small><strong>${showVal(rec.media_condition)}</strong></div>
+          </div>
+        </div>
+
+        <div class="journal-form-panel">
+          <div class="journal-panel-title"><span>🌱</span> 2. Parameter Pertumbuhan (Morfologi)</div>
+          <div class="journal-detail-kv">
+            <div><small>Tinggi Tanaman</small><strong>${hTxt}</strong></div>
+            <div><small>Jumlah Daun</small><strong>${lTxt}</strong></div>
+            <div><small>Fase Pertumbuhan</small><strong>${showVal(rec.growth_phase)}</strong></div>
+            <div><small>Kondisi / Warna Daun &amp; Batang</small><strong>${showVal(rec.stem_leaf_condition)}</strong></div>
+            <div><small>Kondisi Bunga &amp; Buah</small><strong>${showVal(rec.flower_fruit_condition)}</strong></div>
+          </div>
+        </div>
+
+        <div class="journal-form-panel">
+          <div class="journal-panel-title"><span>🩺</span> 3. Kesehatan Tanaman (Hama &amp; Penyakit)</div>
+          <div class="journal-detail-kv">
+            <div><small>Status Kesehatan</small><strong>${showVal(rec.plant_condition)}</strong></div>
+            <div><small>Pemeriksaan Hama &amp; Penyakit</small><strong>${showVal(rec.pest_disease)}</strong></div>
+            <div><small>Gejala / Kendala Ditemukan</small><strong>${showVal(rec.issues_found)}</strong></div>
+            <div><small>Tindakan Penanganan</small><strong>${showVal(rec.handling_actions)}</strong></div>
+          </div>
+        </div>
+
+        <div class="journal-form-panel">
+          <div class="journal-panel-title"><span>🧑‍🌾</span> 4. Perawatan &amp; Tindakan Hari Ini</div>
+          <div class="journal-detail-kv">
+            <div><small>Penyiraman</small><strong>${showVal(rec.watering_status)}</strong></div>
+            <div><small>Penyiangan</small><strong>${showVal(rec.weeding_status)}</strong></div>
+            <div><small>Pemupukan</small><strong>${showVal(rec.fertilizing_status)}</strong></div>
+            <div><small>Tindakan Perawatan Lainnya</small><strong>${showVal(rec.care_actions)}</strong></div>
+          </div>
+        </div>
+      </div>
+
+      ${rec.progress_notes ? `
+        <div class="info-panel" style="margin:12px 0 0;padding:12px 14px">
+          <strong style="font-size:0.86rem;color:var(--green-dark)">📝 Catatan Perkembangan</strong>
+          <p style="margin:6px 0 0;font-size:0.9rem">${formatMultilineHtml(rec.progress_notes)}</p>
+        </div>
+      ` : ''}
+    `);
   }
 
   function openJournalFormModal(existingRec, plants) {
@@ -1168,100 +1245,192 @@
 
     openModal(isEdit ? `✏️ Edit Catatan Jurnal (${r.observation_date || ''})` : '➕ Catat Pengamatan Jurnal Baru', `
       <form id="publicJournalForm">
-        <div class="public-form-grid">
-          <div class="form-group">
-            <label>Tanggal Pengamatan *</label>
-            <input type="date" name="observation_date" class="input-control" value="${escapeHtml(r.observation_date || todayStr)}" required>
-          </div>
-          <div class="form-group">
-            <label>Tanggal Tanam (hitung umur otomatis)</label>
-            <input type="date" name="planting_date" id="pjPlantingDate" class="input-control" value="${escapeHtml(r.planting_date || defaultPlant.planting_date_default || '')}">
-          </div>
-          <div class="form-group">
-            <label>Referensi Tanaman</label>
-            <select name="plant_id" id="pjPlantId" class="input-control">
-              <option value="">-- Pilih Tanaman --</option>
-              ${plantOpts.map((p) => `<option value="${escapeHtml(p.id)}" data-pname="${escapeHtml(p.local_name)}" ${(r.plant_id || defaultPlant.id) === p.id ? 'selected' : ''}>${escapeHtml(p.local_name)}</option>`).join('')}
-            </select>
-          </div>
-          <div class="form-group">
-            <label>Nama Tanaman *</label>
-            <input type="text" name="plant_name" id="pjPlantName" class="input-control" value="${escapeHtml(r.plant_name || defaultPlant.local_name || 'Stroberi')}" required>
-          </div>
-          <div class="form-group">
-            <label>Kode / ID Tanaman *</label>
-            <input type="text" name="plant_code" id="pjPlantCode" list="pjPlantCodeList" class="input-control" placeholder="Pilih atau ketik kode, mis. STR-01" value="${escapeHtml(initCode)}" required autocomplete="off">
-            <datalist id="pjPlantCodeList">
-              ${existingCodes.map((c) => `<option value="${escapeHtml(c)}"></option>`).join('')}
-            </datalist>
-          </div>
-          <div class="form-group">
-            <label>Kondisi Umum Tanaman</label>
-            <select name="plant_condition" class="input-control">
-              ${['Sangat Sehat', 'Sehat', 'Cukup Baik', 'Kurang Sehat', 'Sakit / Kritis'].map((opt) =>
-      `<option value="${opt}" ${(r.plant_condition || 'Sehat') === opt ? 'selected' : ''}>${opt}</option>`
-    ).join('')}
-            </select>
-          </div>
-
-          <div id="pjCodeHistoryBox" class="form-group full journal-code-history-box" hidden></div>
-
-          <div class="form-group">
-            <label>Tinggi Tanaman (cm) <small style="font-weight:500;color:var(--text-muted)">(opsional)</small></label>
-            <input type="number" step="any" min="0" name="height_cm" id="pjHeightInput" class="input-control" placeholder="Isi jika diukur..." value="${escapeHtml(r.height_cm !== undefined && r.height_cm !== null ? r.height_cm : '')}">
-            <small id="pjHeightRefHint" class="journal-ref-hint"></small>
-          </div>
-          <div class="form-group">
-            <label>Jumlah Daun (helai) <small style="font-weight:500;color:var(--text-muted)">(opsional)</small></label>
-            <input type="number" step="1" min="0" name="leaf_count" id="pjLeafInput" class="input-control" placeholder="Isi jika dihitung..." value="${escapeHtml(r.leaf_count !== undefined && r.leaf_count !== null ? r.leaf_count : '')}">
-            <small id="pjLeafRefHint" class="journal-ref-hint"></small>
-          </div>
-          <div class="form-group">
-            <label>Penyiraman</label>
-            <input type="text" name="watering_status" class="input-control" placeholder="mis. 2x sehari" value="${escapeHtml(r.watering_status || '')}">
-          </div>
-          <div class="form-group">
-            <label>Pemupukan</label>
-            <input type="text" name="fertilizing_status" class="input-control" placeholder="mis. POC 5 ml/L" value="${escapeHtml(r.fertilizing_status || '')}">
-          </div>
-          <div class="form-group">
-            <label>Kondisi Media Tanam</label>
-            <input type="text" name="media_condition" class="input-control" placeholder="mis. Gembur, lembap" value="${escapeHtml(r.media_condition || '')}">
-          </div>
-          <div class="form-group">
-            <label>Nama Pengamat</label>
-            <input type="text" name="observer_name" class="input-control" placeholder="Nama siswa / tim" value="${escapeHtml(r.observer_name || '')}">
-          </div>
-          <div class="form-group full">
-            <label>Tindakan Perawatan</label>
-            <input type="text" name="care_actions" class="input-control" placeholder="Penyiangan gulma, pemangkasan daun tua..." value="${escapeHtml(r.care_actions || '')}">
-          </div>
-          <div class="form-group">
-            <label>Gangguan Hama / Penyakit</label>
-            <input type="text" name="pest_disease" class="input-control" value="${escapeHtml(r.pest_disease || '')}">
-          </div>
-          <div class="form-group">
-            <label>Tindakan Penanganan</label>
-            <input type="text" name="handling_actions" class="input-control" value="${escapeHtml(r.handling_actions || '')}">
-          </div>
-          <div class="form-group full">
-            <label>Catatan Perkembangan</label>
-            <textarea name="progress_notes" class="input-control" rows="3">${escapeHtml(r.progress_notes || '')}</textarea>
-          </div>
-          <div class="form-group full">
-            <label>Dokumentasi Foto (URL / Link Google Drive / Upload Langsung)</label>
-            <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <input type="text" name="photo_url" id="pjPhotoUrl" class="input-control" style="flex:1;min-width:180px" placeholder="Tempel URL gambar / link Google Drive..." value="${escapeHtml(r.photo_url || '')}">
-              <label class="btn btn-outline" style="padding:8px 14px;min-height:42px;cursor:pointer">
-                📤 Upload Foto
-                <input type="file" accept="image/*" id="pjPhotoFile" style="display:none">
-              </label>
+        <!-- Identitas Tanaman & Tanggal Pengamatan -->
+        <div class="journal-form-panel">
+          <div class="journal-panel-title"><span>🪴</span> Identitas Tanaman &amp; Waktu Pengamatan</div>
+          <div class="public-form-grid">
+            <div class="form-group">
+              <label>Tanggal Pengamatan *</label>
+              <input type="date" name="observation_date" class="input-control" value="${escapeHtml(r.observation_date || todayStr)}" required>
             </div>
-            <div id="pjPhotoPreviewWrap" style="margin-top:10px" ${previewInit ? '' : 'hidden'}>
-              <img id="pjPhotoPreviewImg" src="${escapeHtml(previewInit)}" alt="Pratinjau Foto" style="max-height:160px;border-radius:12px;border:1px solid var(--border-color);object-fit:cover">
+            <div class="form-group">
+              <label>Tanggal Tanam (hitung umur otomatis)</label>
+              <input type="date" name="planting_date" id="pjPlantingDate" class="input-control" value="${escapeHtml(r.planting_date || defaultPlant.planting_date_default || '')}">
+            </div>
+            <div class="form-group">
+              <label>Referensi Tanaman</label>
+              <select name="plant_id" id="pjPlantId" class="input-control">
+                <option value="">-- Pilih Tanaman --</option>
+                ${plantOpts.map((p) => `<option value="${escapeHtml(p.id)}" data-pname="${escapeHtml(p.local_name)}" ${(r.plant_id || defaultPlant.id) === p.id ? 'selected' : ''}>${escapeHtml(p.local_name)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Nama Tanaman *</label>
+              <input type="text" name="plant_name" id="pjPlantName" class="input-control" value="${escapeHtml(r.plant_name || defaultPlant.local_name || 'Stroberi')}" required>
+            </div>
+            <div class="form-group">
+              <label>Kode / ID Tanaman *</label>
+              <input type="text" name="plant_code" id="pjPlantCode" list="pjPlantCodeList" class="input-control" placeholder="Pilih atau ketik kode, mis. STR-01" value="${escapeHtml(initCode)}" required autocomplete="off">
+              <datalist id="pjPlantCodeList">
+                ${existingCodes.map((c) => `<option value="${escapeHtml(c)}"></option>`).join('')}
+              </datalist>
+            </div>
+            <div class="form-group">
+              <label>Nama Pengamat</label>
+              <input type="text" name="observer_name" class="input-control" placeholder="Nama siswa / tim" value="${escapeHtml(r.observer_name || '')}">
+            </div>
+            <div id="pjCodeHistoryBox" class="form-group full journal-code-history-box" hidden></div>
+          </div>
+        </div>
+
+        <!-- Panel 1: Kondisi Lingkungan -->
+        <div class="journal-form-panel">
+          <div class="journal-panel-title"><span>🌤️</span> 1. Kondisi Lingkungan</div>
+          <div class="public-form-grid">
+            <div class="form-group">
+              <label>Cuaca</label>
+              <input type="text" name="weather_condition" list="pjWeatherList" class="input-control" placeholder="mis. Cerah, Berawan, Hujan" value="${escapeHtml(r.weather_condition || '')}">
+              <datalist id="pjWeatherList">
+                <option value="Cerah"></option>
+                <option value="Cerah Berawan"></option>
+                <option value="Berawan / Mendung"></option>
+                <option value="Hujan Ringan"></option>
+                <option value="Hujan Deras"></option>
+                <option value="Panas Terik"></option>
+              </datalist>
+            </div>
+            <div class="form-group">
+              <label>Suhu Lingkungan (°C)</label>
+              <input type="number" step="any" name="temperature_c" class="input-control" placeholder="mis. 24" value="${escapeHtml(r.temperature_c !== undefined && r.temperature_c !== null ? r.temperature_c : '')}">
+            </div>
+            <div class="form-group">
+              <label>Kelembapan Media Tanam</label>
+              <input type="text" name="media_moisture" list="pjMoistureList" class="input-control" placeholder="mis. Lembap Optimal, Kering, Basah" value="${escapeHtml(r.media_moisture || '')}">
+              <datalist id="pjMoistureList">
+                <option value="Lembap Optimal"></option>
+                <option value="Agak Kering"></option>
+                <option value="Kering"></option>
+                <option value="Basah / Terlalu Lembap"></option>
+              </datalist>
+            </div>
+            <div class="form-group">
+              <label>Kondisi Fisik Media Tanam</label>
+              <input type="text" name="media_condition" class="input-control" placeholder="mis. Gembur, pH 6.0" value="${escapeHtml(r.media_condition || '')}">
             </div>
           </div>
         </div>
+
+        <!-- Panel 2: Parameter Pertumbuhan (Morfologi) -->
+        <div class="journal-form-panel">
+          <div class="journal-panel-title"><span>🌱</span> 2. Parameter Pertumbuhan (Morfologi)</div>
+          <div class="public-form-grid">
+            <div class="form-group">
+              <label>Tinggi Tanaman (cm) <small style="font-weight:500;color:var(--text-muted)">(opsional)</small></label>
+              <input type="number" step="any" min="0" name="height_cm" id="pjHeightInput" class="input-control" placeholder="Isi jika diukur..." value="${escapeHtml(r.height_cm !== undefined && r.height_cm !== null ? r.height_cm : '')}">
+              <small id="pjHeightRefHint" class="journal-ref-hint"></small>
+            </div>
+            <div class="form-group">
+              <label>Jumlah Daun (helai) <small style="font-weight:500;color:var(--text-muted)">(opsional)</small></label>
+              <input type="number" step="1" min="0" name="leaf_count" id="pjLeafInput" class="input-control" placeholder="Isi jika dihitung..." value="${escapeHtml(r.leaf_count !== undefined && r.leaf_count !== null ? r.leaf_count : '')}">
+              <small id="pjLeafRefHint" class="journal-ref-hint"></small>
+            </div>
+            <div class="form-group">
+              <label>Fase Pertumbuhan</label>
+              <input type="text" name="growth_phase" list="pjPhaseList" class="input-control" placeholder="mis. Vegetatif, Stolon, Berbunga" value="${escapeHtml(r.growth_phase || '')}">
+              <datalist id="pjPhaseList">
+                <option value="Bibit / Adaptasi"></option>
+                <option value="Vegetatif"></option>
+                <option value="Pembentukan Stolon"></option>
+                <option value="Berbunga"></option>
+                <option value="Berbuah / Pembuahan"></option>
+                <option value="Panen"></option>
+              </datalist>
+            </div>
+            <div class="form-group">
+              <label>Kondisi / Warna Daun &amp; Batang</label>
+              <input type="text" name="stem_leaf_condition" class="input-control" placeholder="mis. Hijau segar, daun trifoliate sehat" value="${escapeHtml(r.stem_leaf_condition || '')}">
+            </div>
+            <div class="form-group full">
+              <label>Kondisi Bunga, Stolon &amp; Buah</label>
+              <input type="text" name="flower_fruit_condition" class="input-control" placeholder="mis. Muncul 2 kuncup bunga putih / 1 sulur stolon" value="${escapeHtml(r.flower_fruit_condition || '')}">
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel 3: Kesehatan Tanaman (Hama & Penyakit) -->
+        <div class="journal-form-panel">
+          <div class="journal-panel-title"><span>🩺</span> 3. Kesehatan Tanaman (Hama &amp; Penyakit)</div>
+          <div class="public-form-grid">
+            <div class="form-group">
+              <label>Status Kesehatan / Kondisi Umum</label>
+              <select name="plant_condition" class="input-control">
+                ${['Sangat Sehat', 'Sehat', 'Cukup Baik', 'Kurang Sehat', 'Sakit / Kritis'].map((opt) =>
+      `<option value="${opt}" ${(r.plant_condition || 'Sehat') === opt ? 'selected' : ''}>${opt}</option>`
+    ).join('')}
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Pemeriksaan Hama &amp; Penyakit</label>
+              <input type="text" name="pest_disease" class="input-control" placeholder="mis. Tidak ada / Kutu daun / Bercak daun" value="${escapeHtml(r.pest_disease || '')}">
+            </div>
+            <div class="form-group">
+              <label>Gejala / Kendala yang Ditemukan</label>
+              <input type="text" name="issues_found" class="input-control" placeholder="mis. Tepi daun menguning, ujung kering" value="${escapeHtml(r.issues_found || '')}">
+            </div>
+            <div class="form-group">
+              <label>Tindakan Penanganan</label>
+              <input type="text" name="handling_actions" class="input-control" placeholder="mis. Semprot pestisida nabati, pangkas daun sakit" value="${escapeHtml(r.handling_actions || '')}">
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel 4: Perawatan & Tindakan Hari Ini -->
+        <div class="journal-form-panel">
+          <div class="journal-panel-title"><span>🧑‍🌾</span> 4. Perawatan &amp; Tindakan Hari Ini</div>
+          <div class="public-form-grid">
+            <div class="form-group">
+              <label>Penyiraman</label>
+              <input type="text" name="watering_status" class="input-control" placeholder="mis. 2x sehari (pagi &amp; sore)" value="${escapeHtml(r.watering_status || '')}">
+            </div>
+            <div class="form-group">
+              <label>Penyiangan</label>
+              <input type="text" name="weeding_status" class="input-control" placeholder="mis. Bersih, cabut gulma sekitar pot" value="${escapeHtml(r.weeding_status || '')}">
+            </div>
+            <div class="form-group">
+              <label>Pemupukan</label>
+              <input type="text" name="fertilizing_status" class="input-control" placeholder="mis. POC 5 ml/L / NPK 16-16-16" value="${escapeHtml(r.fertilizing_status || '')}">
+            </div>
+            <div class="form-group">
+              <label>Tindakan Perawatan Lainnya</label>
+              <input type="text" name="care_actions" class="input-control" placeholder="Pemangkasan daun tua, potong stolon, gemburkan media" value="${escapeHtml(r.care_actions || '')}">
+            </div>
+          </div>
+        </div>
+
+        <!-- Catatan Perkembangan & Dokumentasi Foto -->
+        <div class="journal-form-panel">
+          <div class="journal-panel-title"><span>📷</span> Catatan Perkembangan &amp; Dokumentasi Foto</div>
+          <div class="public-form-grid">
+            <div class="form-group full">
+              <label>Catatan Perkembangan</label>
+              <textarea name="progress_notes" class="input-control" rows="3" placeholder="Ringkasan perkembangan tanaman hari ini...">${escapeHtml(r.progress_notes || '')}</textarea>
+            </div>
+            <div class="form-group full">
+              <label>Dokumentasi Foto (URL / Link Google Drive / Upload Langsung)</label>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <input type="text" name="photo_url" id="pjPhotoUrl" class="input-control" style="flex:1;min-width:180px" placeholder="Tempel URL gambar / link Google Drive..." value="${escapeHtml(r.photo_url || '')}">
+                <label class="btn btn-outline" style="padding:8px 14px;min-height:42px;cursor:pointer">
+                  📤 Upload Foto
+                  <input type="file" accept="image/*" id="pjPhotoFile" style="display:none">
+                </label>
+              </div>
+              <div id="pjPhotoPreviewWrap" style="margin-top:10px" ${previewInit ? '' : 'hidden'}>
+                <img id="pjPhotoPreviewImg" src="${escapeHtml(previewInit)}" alt="Pratinjau Foto" style="max-height:160px;border-radius:12px;border:1px solid var(--border-color);object-fit:cover">
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px">
           <button type="button" id="pjCancelBtn" class="btn btn-outline">Batal</button>
           <button type="submit" id="pjSaveBtn" class="btn btn-berry">💾 Simpan Jurnal</button>
