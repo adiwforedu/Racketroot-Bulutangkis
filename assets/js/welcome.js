@@ -5,8 +5,9 @@
  * - Konfigurasi penuh via Dashboard Admin (Settings).
  */
 window.RacketrootWelcome = (function () {
-  const SESSION_SHOWN_KEY = 'racketroot_welcome_shown';
+  const LAST_SHOWN_AT_KEY = 'racketroot_welcome_last_shown_at';
   const LAST_QUOTE_KEY = 'racketroot_last_welcome_quote_id';
+  const COOLDOWN_MS = 24 * 60 * 60 * 1000; // 24 jam
 
   const DEFAULT_TITLE = 'Selamat Datang di RACKETROOT!';
   const DEFAULT_MESSAGE = 'Mari jelajahi ensiklopedia digital tanaman, panduan budidaya bertahap, galeri multimedia, jadwal piket ekskul, dan jurnal pertumbuhan tanaman.';
@@ -169,13 +170,32 @@ window.RacketrootWelcome = (function () {
     return chosen;
   }
 
+  function recordWelcomeTimestamp() {
+    try {
+      localStorage.setItem(LAST_SHOWN_AT_KEY, String(Date.now()));
+    } catch (e) {}
+  }
+
+  function renderBrandIconHtml(settings) {
+    const s = settings || {};
+    const siteTitle = String(s.site_title || 'RACKETROOT').trim();
+    const rawIcon = String(s.brand_icon || '').trim() || 'assets/img/brand-logo.jpg';
+    const normFn = window.RacketrootAPI && (window.RacketrootAPI.normalizeImageUrl || window.RacketrootAPI.sanitizeUrl);
+    const imgUrl = normFn ? normFn(rawIcon) : (/^(https?:\/\/|data:image\/|assets\/)/i.test(rawIcon) ? rawIcon : '');
+    if (imgUrl) {
+      return `<div class="welcome-brand-logo" aria-hidden="true"><img src="${esc(imgUrl)}" alt="${esc(siteTitle)}"></div>`;
+    }
+    return `<div class="welcome-icon-badge" aria-hidden="true">${esc(rawIcon)}</div>`;
+  }
+
   function maybeShowWelcomePopup(settings) {
     const s = settings || {};
     const enabled = String(s.welcome_popup_enabled !== undefined ? s.welcome_popup_enabled : 'true').toLowerCase() !== 'false';
     if (!enabled) return false;
 
     try {
-      if (sessionStorage.getItem(SESSION_SHOWN_KEY) === '1') {
+      const lastShown = Number(localStorage.getItem(LAST_SHOWN_AT_KEY) || 0);
+      if (lastShown > 0 && (Date.now() - lastShown) < COOLDOWN_MS) {
         return false;
       }
     } catch (e) {}
@@ -198,19 +218,18 @@ window.RacketrootWelcome = (function () {
 
     const quoteHtml = quote ? `
       <div class="welcome-quote-box">
-        <div class="welcome-quote-meta">
-          <span class="welcome-quote-cat">${esc(quote.category)}</span>
-          ${quote.quote_type ? `<span class="welcome-quote-type">${esc(quote.quote_type)}</span>` : ''}
-        </div>
-        <blockquote class="welcome-quote-text">“${esc(quote.text)}”</blockquote>
-        ${quote.source ? `<div class="welcome-quote-source">— ${esc(quote.source)}</div>` : ''}
+        <div class="welcome-quote-mark" aria-hidden="true">&ldquo;</div>
+        <blockquote class="welcome-quote-text">${esc(quote.text)}</blockquote>
+        ${quote.source ? `<div class="welcome-quote-source">&mdash; ${esc(quote.source)}</div>` : ''}
       </div>
     ` : '';
+
+    const brandHtml = renderBrandIconHtml(s);
 
     modalEl.innerHTML = `
       <div class="welcome-modal-card">
         <button type="button" class="welcome-close-x" id="welcomeCloseXBtn" aria-label="Tutup popup">✕</button>
-        <div class="welcome-icon-badge" aria-hidden="true">🌿</div>
+        ${brandHtml}
         <h2 class="welcome-title" id="welcomeModalTitle">${esc(title)}</h2>
         <p class="welcome-message">${esc(message)}</p>
         ${quoteHtml}
@@ -219,12 +238,10 @@ window.RacketrootWelcome = (function () {
     `;
 
     document.body.appendChild(modalEl);
-
-    try {
-      sessionStorage.setItem(SESSION_SHOWN_KEY, '1');
-    } catch (e) {}
+    recordWelcomeTimestamp();
 
     const closePopup = () => {
+      recordWelcomeTimestamp();
       modalEl.classList.add('closing');
       setTimeout(() => {
         if (modalEl.parentNode) modalEl.remove();
@@ -247,6 +264,8 @@ window.RacketrootWelcome = (function () {
   }
 
   return {
+    LAST_SHOWN_AT_KEY,
+    COOLDOWN_MS,
     DEFAULT_TITLE,
     DEFAULT_MESSAGE,
     DEFAULT_QUOTES,
