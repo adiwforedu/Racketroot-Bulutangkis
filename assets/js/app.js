@@ -2294,6 +2294,9 @@
       applyLocalFallbackOverrides();
       applyDynamicChrome();
       handleHashChange();
+      if (window.RacketrootWelcome) {
+        window.RacketrootWelcome.maybeShowWelcomePopup((STATE.data && STATE.data.settings) || {});
+      }
     } catch (err) {
       appRoot.innerHTML = `
         <section class="section">

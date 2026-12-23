@@ -651,6 +651,91 @@
         </div>
       </div>
 
+      <div class="admin-card">
+        <h3 style="margin-top:0;color:var(--green-dark)">🌿 Pengaturan Popup Selamat Datang &amp; Kutipan Inspiratif</h3>
+        <form id="welcomePopupSettingsForm" class="form-grid" style="margin-bottom:18px">
+          <div class="form-group">
+            <label>Status Popup Selamat Datang</label>
+            <select name="welcome_popup_enabled" class="input-control">
+              <option value="true" ${String(getVal('welcome_popup_enabled', 'true')).toLowerCase() !== 'false' ? 'selected' : ''}>Aktif (Tampil 1x per sesi kunjungan)</option>
+              <option value="false" ${String(getVal('welcome_popup_enabled', 'true')).toLowerCase() === 'false' ? 'selected' : ''}>Nonaktif (Tidak ditampilkan)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Judul Popup</label>
+            <input type="text" name="welcome_popup_title" class="input-control" value="${escapeHtml(getVal('welcome_popup_title', (window.RacketrootWelcome && window.RacketrootWelcome.DEFAULT_TITLE) || 'Selamat Datang di RACKETROOT!'))}" required>
+          </div>
+          <div class="form-group full">
+            <label>Pesan Sambutan</label>
+            <textarea name="welcome_popup_message" class="input-control" rows="2" required>${escapeHtml(getVal('welcome_popup_message', (window.RacketrootWelcome && window.RacketrootWelcome.DEFAULT_MESSAGE) || ''))}</textarea>
+          </div>
+          <div class="form-group full" style="flex-direction:row;justify-content:flex-end">
+            <button type="submit" class="btn btn-berry">💾 Simpan Pengaturan Popup</button>
+          </div>
+        </form>
+
+        <div style="border-top:1px solid var(--border-color);padding-top:16px">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+            <div>
+              <h4 style="margin:0;color:var(--green-dark)">💬 Koleksi Kutipan Inspiratif (<span id="quoteCountBadge">0</span>)</h4>
+              <small style="color:var(--text-muted)">Ditampilkan acak tanpa pengulangan berturut-turut saat popup muncul.</small>
+            </div>
+            <button type="button" id="addQuoteFormBtn" class="btn btn-outline">+ Tambah Kutipan</button>
+          </div>
+
+          <form id="quoteEditorForm" class="journal-code-history-box" style="margin-bottom:14px" hidden>
+            <input type="hidden" id="qEditIdx" value="-1">
+            <div class="form-grid">
+              <div class="form-group full">
+                <label>Teks Kutipan *</label>
+                <textarea id="qTextInp" class="input-control" rows="2" placeholder="Masukkan teks kutipan atau parafrasa pemikiran..." required></textarea>
+              </div>
+              <div class="form-group">
+                <label>Tokoh / Sumber *</label>
+                <input type="text" id="qSourceInp" class="input-control" placeholder="mis. Ibnu Sina, QS. Al-A'raf: 56, John Muir" required>
+              </div>
+              <div class="form-group">
+                <label>Kategori</label>
+                <select id="qCategoryInp" class="input-control">
+                  ${((window.RacketrootWelcome && window.RacketrootWelcome.CATEGORIES) || ['Ekologi & Lingkungan', 'Filsafat Islam', 'Nilai Islam', 'Filsafat & Ilmu Pengetahuan']).map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Jenis Kutipan</label>
+                <select id="qTypeInp" class="input-control">
+                  ${((window.RacketrootWelcome && window.RacketrootWelcome.QUOTE_TYPES) || ['Asli', 'Terjemahan', 'Parafrasa Pemikiran']).map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('')}
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Status</label>
+                <select id="qActiveInp" class="input-control">
+                  <option value="true">Aktif</option>
+                  <option value="false">Nonaktif</option>
+                </select>
+              </div>
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px">
+              <button type="button" id="qCancelEditBtn" class="btn btn-outline" style="padding:7px 14px;min-height:36px">Batal</button>
+              <button type="submit" class="btn btn-berry" style="padding:7px 16px;min-height:36px">💾 Simpan Kutipan</button>
+            </div>
+          </form>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Kutipan &amp; Sumber</th>
+                  <th>Kategori &amp; Jenis</th>
+                  <th>Status</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="welcomeQuotesTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
       <div id="rawSettingsWrap"></div>
     `;
 
@@ -837,6 +922,151 @@
         await upsertSetting('hero_btn_secondary_target', fd.get('hero_btn_secondary_target'), 'Target tombol kedua hero');
         API.invalidatePublicCache();
         showToast('Pengaturan Hero Banner berhasil disimpan ke Google Sheets.');
+        await loadAdminData();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    // Pengaturan Popup Selamat Datang & Kutipan Inspiratif
+    const W = window.RacketrootWelcome;
+    let quotesList = W ? W.parseQuotes(getVal('welcome_popup_quotes', '')) : [];
+    const quoteFormEl = document.getElementById('quoteEditorForm');
+    const qEditIdxInp = document.getElementById('qEditIdx');
+    const qTextInp = document.getElementById('qTextInp');
+    const qSourceInp = document.getElementById('qSourceInp');
+    const qCategoryInp = document.getElementById('qCategoryInp');
+    const qTypeInp = document.getElementById('qTypeInp');
+    const qActiveInp = document.getElementById('qActiveInp');
+
+    async function persistQuotes(successMsg) {
+      await upsertSetting('welcome_popup_quotes', JSON.stringify(quotesList), 'Koleksi kutipan inspiratif popup selamat datang');
+      API.invalidatePublicCache();
+      showToast(successMsg);
+      renderQuotesTable();
+    }
+
+    function renderQuotesTable() {
+      const tbody = document.getElementById('welcomeQuotesTableBody');
+      const countEl = document.getElementById('quoteCountBadge');
+      if (countEl) countEl.textContent = String(quotesList.length);
+      if (!tbody) return;
+      tbody.innerHTML = quotesList.length ? quotesList.map((q, idx) => `
+        <tr>
+          <td style="max-width:340px">
+            <div style="font-size:0.86rem;font-style:italic">“${escapeHtml(q.text)}”</div>
+            <small style="color:var(--green-dark);font-weight:700">— ${escapeHtml(q.source || '-')}</small>
+          </td>
+          <td>
+            <span class="badge">${escapeHtml(q.category)}</span><br>
+            <small style="color:var(--text-muted)">${escapeHtml(q.quote_type || 'Terjemahan')}</small>
+          </td>
+          <td>
+            <span class="status-pill ${q.active ? 'status-published' : 'status-draft'}">${q.active ? 'Aktif' : 'Nonaktif'}</span>
+          </td>
+          <td>
+            <div class="action-btns">
+              <button type="button" class="btn-sm edit" data-qedit="${idx}">Edit</button>
+              <button type="button" class="btn-sm" data-qtoggle="${idx}">${q.active ? 'Nonaktifkan' : 'Aktifkan'}</button>
+              <button type="button" class="btn-sm del" data-qdel="${idx}">Hapus</button>
+            </div>
+          </td>
+        </tr>
+      `).join('') : '<tr><td colspan="4">Belum ada kutipan tersimpan.</td></tr>';
+
+      tbody.querySelectorAll('[data-qedit]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.dataset.qedit);
+          const item = quotesList[idx];
+          if (!item) return;
+          qEditIdxInp.value = String(idx);
+          qTextInp.value = item.text || '';
+          qSourceInp.value = item.source || '';
+          qCategoryInp.value = item.category || 'Ekologi & Lingkungan';
+          qTypeInp.value = item.quote_type || 'Terjemahan';
+          qActiveInp.value = item.active ? 'true' : 'false';
+          quoteFormEl.hidden = false;
+          qTextInp.focus();
+        });
+      });
+
+      tbody.querySelectorAll('[data-qtoggle]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const idx = Number(btn.dataset.qtoggle);
+          if (!quotesList[idx]) return;
+          quotesList[idx].active = !quotesList[idx].active;
+          try {
+            await persistQuotes(`Kutipan ${quotesList[idx].active ? 'diaktifkan' : 'dinonaktifkan'}.`);
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        });
+      });
+
+      tbody.querySelectorAll('[data-qdel]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const idx = Number(btn.dataset.qdel);
+          if (!confirm('Hapus kutipan ini?')) return;
+          quotesList.splice(idx, 1);
+          try {
+            await persistQuotes('Kutipan berhasil dihapus.');
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        });
+      });
+    }
+
+    renderQuotesTable();
+
+    document.getElementById('addQuoteFormBtn').addEventListener('click', () => {
+      qEditIdxInp.value = '-1';
+      qTextInp.value = '';
+      qSourceInp.value = '';
+      qCategoryInp.selectedIndex = 0;
+      qTypeInp.selectedIndex = 0;
+      qActiveInp.value = 'true';
+      quoteFormEl.hidden = false;
+      qTextInp.focus();
+    });
+
+    document.getElementById('qCancelEditBtn').addEventListener('click', () => {
+      quoteFormEl.hidden = true;
+    });
+
+    quoteFormEl.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const idx = Number(qEditIdxInp.value);
+      const item = {
+        id: idx >= 0 && quotesList[idx] ? quotesList[idx].id : ('QT-' + Date.now().toString(36).toUpperCase()),
+        text: qTextInp.value.trim(),
+        source: qSourceInp.value.trim(),
+        category: qCategoryInp.value,
+        quote_type: qTypeInp.value,
+        active: qActiveInp.value === 'true'
+      };
+      if (idx >= 0 && quotesList[idx]) {
+        quotesList[idx] = item;
+      } else {
+        quotesList.unshift(item);
+      }
+      try {
+        await persistQuotes(idx >= 0 ? 'Kutipan berhasil diperbarui.' : 'Kutipan baru berhasil ditambahkan.');
+        quoteFormEl.hidden = true;
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    document.getElementById('welcomePopupSettingsForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      try {
+        await upsertSetting('welcome_popup_enabled', fd.get('welcome_popup_enabled'), 'Aktifkan/nonaktifkan popup selamat datang');
+        await upsertSetting('welcome_popup_title', fd.get('welcome_popup_title'), 'Judul popup selamat datang');
+        await upsertSetting('welcome_popup_message', fd.get('welcome_popup_message'), 'Pesan sambutan popup selamat datang');
+        API.invalidatePublicCache();
+        showToast('Pengaturan Popup Selamat Datang berhasil disimpan ke Google Sheets.');
         await loadAdminData();
       } catch (err) {
         showToast(err.message, 'error');
