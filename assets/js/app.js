@@ -18,7 +18,10 @@
     mediaPlantId: '',
     articleSearch: '',
     articleTag: '',
-    scheduleWeek: ''
+    scheduleWeek: '',
+    scheduleEkskul: '',
+    scheduleDay: '',
+    scheduleSearch: ''
   };
 
   const appRoot = document.getElementById('appRoot');
@@ -934,6 +937,11 @@
         const parsedS = JSON.parse(ls);
         if (Array.isArray(parsedS)) STATE.data.schedules = parsedS;
       }
+      const le = localStorage.getItem('racketroot_local_extracurriculars');
+      if (le) {
+        const parsedE = JSON.parse(le);
+        if (Array.isArray(parsedE)) STATE.data.extracurriculars = parsedE;
+      }
     } catch (e) { }
   }
 
@@ -1667,8 +1675,8 @@
     }
   }
 
-  // 5C. JADWAL PIKET TANAMAN EKSKUL BULUTANGKIS
-  function parseScheduleMembers(raw) {
+  // 5C. JADWAL PIKET TANAMAN MULTI-EKSTRAKURIKULER
+  function parseJsonList(raw) {
     if (Array.isArray(raw)) return raw;
     try {
       const parsed = JSON.parse(raw || '[]');
@@ -1678,32 +1686,109 @@
     }
   }
 
+  function parseScheduleMembers(raw) {
+    return parseJsonList(raw);
+  }
+
+  function parseSchedulePlants(raw) {
+    return parseJsonList(raw);
+  }
+
+  function getMasterExtracurriculars() {
+    const list = (STATE.data && STATE.data.extracurriculars) ? STATE.data.extracurriculars.slice() : [];
+    if (!list.some((e) => e.id === 'EKS-BULUTANGKIS')) {
+      list.unshift({
+        id: 'EKS-BULUTANGKIS',
+        name: 'Bulutangkis',
+        slug: 'bulutangkis',
+        icon: '🏸',
+        description: 'Ekstrakurikuler Bulutangkis SMAN 2 Ciamis',
+        is_active: 'true',
+        sort_order: 1
+      });
+    }
+    return list.sort((a, b) => Number(a.sort_order || 99) - Number(b.sort_order || 99) || String(a.name || '').localeCompare(String(b.name || '')));
+  }
+
+  function resolveScheduleEkskul(sch, ekskulList) {
+    const targetId = sch.ekskul_id || 'EKS-BULUTANGKIS';
+    const found = ekskulList.find((e) => e.id === targetId);
+    if (found) return found;
+    return {
+      id: targetId,
+      name: sch.ekskul_name || 'Bulutangkis',
+      icon: '🌿',
+      is_active: 'true'
+    };
+  }
+
   function renderJadwal() {
+    const ekskulList = getMasterExtracurriculars();
     const schedules = (STATE.data.schedules || []).slice()
       .sort((a, b) => Number(a.day_order || 99) - Number(b.day_order || 99));
 
     const weeks = [...new Set(schedules.map((s) => s.week_label || 'Minggu Pertama'))];
     if (!weeks.length) weeks.push('Minggu Pertama');
-    if (!STATE.scheduleWeek || !weeks.includes(STATE.scheduleWeek)) {
+    if (STATE.scheduleWeek && !weeks.includes(STATE.scheduleWeek) && STATE.scheduleWeek !== '__ALL__') {
+      STATE.scheduleWeek = weeks[0];
+    }
+    if (!STATE.scheduleWeek) {
       STATE.scheduleWeek = weeks[0];
     }
 
-    const weekItems = schedules.filter((s) => (s.week_label || 'Minggu Pertama') === STATE.scheduleWeek);
-    const totalMembers = weekItems.reduce((acc, item) => acc + parseScheduleMembers(item.members_json).length, 0);
+    const activeEkskuls = ekskulList.filter((e) => String(e.is_active).toLowerCase() !== 'false');
+    const q = String(STATE.scheduleSearch || '').trim().toLowerCase();
+
+    const filteredItems = schedules.filter((s) => {
+      const eks = resolveScheduleEkskul(s, ekskulList);
+      const matchWeek = STATE.scheduleWeek === '__ALL__' || (s.week_label || 'Minggu Pertama') === STATE.scheduleWeek;
+      const matchEks = !STATE.scheduleEkskul || eks.id === STATE.scheduleEkskul;
+      const matchDay = !STATE.scheduleDay || String(s.day_name || '').toLowerCase() === STATE.scheduleDay.toLowerCase();
+      if (!matchWeek || !matchEks || !matchDay) return false;
+      if (!q) return true;
+      const members = parseScheduleMembers(s.members_json);
+      const plants = parseSchedulePlants(s.plants_json);
+      const haystack = [
+        eks.name, s.week_label, s.day_name, s.schedule_date, s.tasks, s.notes,
+        members.map((m) => `${m.name} ${m.kelas}`).join(' '),
+        plants.map((p) => `${p.name} ${p.code}`).join(' ')
+      ].join(' ').toLowerCase();
+      return haystack.includes(q);
+    });
+
+    const totalMembers = filteredItems.reduce((acc, item) => acc + parseScheduleMembers(item.members_json).length, 0);
+    const uniqueEkskulInView = new Set(filteredItems.map((s) => resolveScheduleEkskul(s, ekskulList).id)).size;
 
     appRoot.innerHTML = `
       <section class="section">
         <div class="schedule-hero">
           <div class="schedule-hero-text">
-            <span class="badge" style="background:rgba(255,255,255,0.22);color:#fff;margin-bottom:8px">🏸 Ekstrakurikuler Bulutangkis • RACKETROOT</span>
+            <span class="badge" style="background:rgba(255,255,255,0.22);color:#fff;margin-bottom:8px">🏫 SMAN 2 Ciamis • RACKETROOT Multi-Ekskul</span>
             <h2>Jadwal Piket Perawatan Tanaman</h2>
-            <p>Pembagian tugas harian penyiraman, pemupukan, dan pemantauan kondisi tanaman oleh anggota ekskul bulutangkis.</p>
+            <p>Pembagian jadwal harian penyiraman, pemupukan, dan pemantauan tanaman untuk seluruh ekstrakurikuler SMAN 2 Ciamis.</p>
           </div>
           <div class="schedule-hero-stats">
-            <div class="schedule-mini-stat"><strong>${escapeHtml(STATE.scheduleWeek)}</strong><span>Periode Aktif</span></div>
-            <div class="schedule-mini-stat"><strong>${weekItems.length} Hari</strong><span>Jadwal Piket</span></div>
+            <div class="schedule-mini-stat"><strong>${activeEkskuls.length} Ekskul</strong><span>Ekskul Aktif</span></div>
+            <div class="schedule-mini-stat"><strong>${filteredItems.length} Jadwal</strong><span>${uniqueEkskulInView} Ekskul Tampil</span></div>
             <div class="schedule-mini-stat"><strong>${totalMembers} Siswa</strong><span>Petugas Terdaftar</span></div>
           </div>
+        </div>
+
+        <div class="filter-bar no-print" style="margin-bottom:14px">
+          <input type="search" id="schSearchInput" class="input-control search-input" placeholder="Cari nama ekskul, siswa, tanaman, atau tugas..." value="${escapeHtml(STATE.scheduleSearch)}">
+          <select id="schEkskulFilter" class="input-control" aria-label="Filter Ekstrakurikuler">
+            <option value="">Semua Ekstrakurikuler (${ekskulList.length})</option>
+            ${ekskulList.map((e) => {
+              const archivedTag = String(e.is_active).toLowerCase() === 'false' ? ' (Diarsipkan)' : '';
+              return `<option value="${escapeHtml(e.id)}" ${STATE.scheduleEkskul === e.id ? 'selected' : ''}>${escapeHtml(e.icon || '🌿')} ${escapeHtml(e.name)}${archivedTag}</option>`;
+            }).join('')}
+          </select>
+          <select id="schDayFilter" class="input-control" aria-label="Filter Hari">
+            <option value="">Semua Hari</option>
+            ${['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'].map((d) =>
+              `<option value="${d}" ${STATE.scheduleDay === d ? 'selected' : ''}>${d}</option>`
+            ).join('')}
+          </select>
         </div>
 
         <div class="schedule-week-bar">
@@ -1711,29 +1796,48 @@
             ${weeks.map((w) => `
               <button type="button" class="tab-btn ${STATE.scheduleWeek === w ? 'active' : ''}" data-sch-week="${escapeHtml(w)}">📅 ${escapeHtml(w)}</button>
             `).join('')}
+            <button type="button" class="tab-btn ${STATE.scheduleWeek === '__ALL__' ? 'active' : ''}" data-sch-week="__ALL__">Semua Periode</button>
           </div>
           <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" id="schPrintBtn" class="btn btn-outline" style="padding:8px 14px;min-height:38px">🖨️ Cetak Jadwal</button>
+            <button type="button" id="schManageEkskulBtn" class="btn btn-outline" style="padding:8px 14px;min-height:38px">⚙️ Kelola Ekskul</button>
             <button type="button" id="schAddBtn" class="btn btn-berry" style="padding:8px 16px;min-height:38px">+ Tambah Jadwal</button>
           </div>
         </div>
 
-        ${weekItems.length ? `
+        ${filteredItems.length ? `
           <div class="schedule-grid">
-            ${weekItems.map((day) => {
+            ${filteredItems.map((day) => {
+      const eks = resolveScheduleEkskul(day, ekskulList);
+      const isArchivedEks = String(eks.is_active).toLowerCase() === 'false';
       const members = parseScheduleMembers(day.members_json);
+      const plants = parseSchedulePlants(day.plants_json);
       return `
                 <article class="schedule-day-card">
                   <div class="schedule-day-header">
                     <div>
-                      <span class="schedule-week-tag">${escapeHtml(day.week_label || 'Minggu Pertama')}</span>
+                      <div class="schedule-ekskul-pill">
+                        <span>${escapeHtml(eks.icon || '🌿')}</span>
+                        <span>${escapeHtml(eks.name)}</span>
+                        ${isArchivedEks ? '<span class="schedule-archived-tag">Diarsipkan</span>' : ''}
+                      </div>
+                      <span class="schedule-week-tag">${escapeHtml(day.week_label || 'Minggu Pertama')}${day.schedule_date ? ' • ' + escapeHtml(day.schedule_date) : ''}</span>
                       <h3>${escapeHtml(day.day_name)}</h3>
                     </div>
-                    <div class="no-print" style="display:flex;gap:6px">
+                    <div class="no-print" style="display:flex;gap:6px;flex-shrink:0">
                       <button type="button" class="btn-sm edit" data-sch-edit="${escapeHtml(day.id)}">✏️ Edit</button>
                       <button type="button" class="btn-sm del" data-sch-del="${escapeHtml(day.id)}">Hapus</button>
                     </div>
                   </div>
+
+                  ${plants.length ? `
+                    <div class="schedule-plants-box">
+                      <small style="font-weight:700;color:var(--green-dark);display:block;margin-bottom:4px">🪴 Tanaman Dirawat:</small>
+                      <div class="schedule-plants-chips">
+                        ${plants.map((p) => `<span class="schedule-plant-chip">${escapeHtml(p.name)}${p.code ? ` (${escapeHtml(p.code)})` : ''}</span>`).join('')}
+                      </div>
+                    </div>
+                  ` : ''}
 
                   <ol class="schedule-member-list">
                     ${members.length ? members.map((m, idx) => `
@@ -1755,9 +1859,36 @@
               `;
     }).join('')}
           </div>
-        ` : `<div class="info-panel">Belum ada jadwal untuk ${escapeHtml(STATE.scheduleWeek)}.</div>`}
+        ` : `<div class="info-panel">Belum ada jadwal yang sesuai filter saat ini.</div>`}
       </section>
     `;
+
+    const schSearchInp = document.getElementById('schSearchInput');
+    if (schSearchInp) {
+      schSearchInp.addEventListener('input', (e) => {
+        STATE.scheduleSearch = e.target.value;
+        renderJadwal();
+        const inp = document.getElementById('schSearchInput');
+        if (inp) {
+          inp.focus();
+          inp.setSelectionRange(inp.value.length, inp.value.length);
+        }
+      });
+    }
+    const schEksSel = document.getElementById('schEkskulFilter');
+    if (schEksSel) {
+      schEksSel.addEventListener('change', (e) => {
+        STATE.scheduleEkskul = e.target.value;
+        renderJadwal();
+      });
+    }
+    const schDaySel = document.getElementById('schDayFilter');
+    if (schDaySel) {
+      schDaySel.addEventListener('change', (e) => {
+        STATE.scheduleDay = e.target.value;
+        renderJadwal();
+      });
+    }
 
     appRoot.querySelectorAll('[data-sch-week]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1770,7 +1901,10 @@
     if (printBtn) {
       printBtn.addEventListener('click', () => {
         const prevTitle = document.title;
-        document.title = `Racketroot - Jadwal Piket - ${STATE.scheduleWeek || 'Minggu Pertama'}`;
+        const eksObj = ekskulList.find((e) => e.id === STATE.scheduleEkskul);
+        const eksLabel = eksObj ? eksObj.name : 'Semua Ekskul';
+        const wkLabel = STATE.scheduleWeek === '__ALL__' ? 'Semua Periode' : (STATE.scheduleWeek || 'Minggu Pertama');
+        document.title = `Racketroot - Jadwal Piket - ${eksLabel} - ${wkLabel}`;
         const cleanup = () => {
           document.title = prevTitle;
           window.removeEventListener('afterprint', cleanup);
@@ -1780,8 +1914,11 @@
       });
     }
 
+    const manageEksBtn = document.getElementById('schManageEkskulBtn');
+    if (manageEksBtn) manageEksBtn.addEventListener('click', () => requireEditorAccess(() => openExtracurricularManagerModal()));
+
     const addBtn = document.getElementById('schAddBtn');
-    if (addBtn) addBtn.addEventListener('click', () => requireEditorAccess(() => openScheduleFormModal(null, STATE.scheduleWeek)));
+    if (addBtn) addBtn.addEventListener('click', () => requireEditorAccess(() => openScheduleFormModal(null, STATE.scheduleWeek === '__ALL__' ? 'Minggu Pertama' : STATE.scheduleWeek)));
 
     appRoot.querySelectorAll('[data-sch-edit]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1793,9 +1930,213 @@
     appRoot.querySelectorAll('[data-sch-del]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const item = schedules.find((x) => x.id === btn.dataset.schDel);
-        const label = item ? `Jadwal ${item.day_name} (${item.week_label})` : 'Jadwal Piket';
+        const eks = item ? resolveScheduleEkskul(item, ekskulList) : null;
+        const label = item ? `Jadwal ${eks ? eks.name + ' - ' : ''}${item.day_name} (${item.week_label})` : 'Jadwal Piket';
         openSuperadminDeleteModal('Plant_Schedules', btn.dataset.schDel, label, () => renderJadwal());
       });
+    });
+  }
+
+  function openExtracurricularManagerModal() {
+    const ekskulList = getMasterExtracurriculars();
+
+    openModal('🏫 Kelola Master Ekstrakurikuler', `
+      <div style="display:grid;gap:14px">
+        <form id="ekskulMasterForm" class="journal-form-panel" style="margin-bottom:0">
+          <div class="journal-panel-title"><span>➕</span> <span id="eksFormHeading">Tambah Ekstrakurikuler Baru</span></div>
+          <input type="hidden" id="eksEditId" value="">
+          <div class="public-form-grid">
+            <div class="form-group">
+              <label>Nama Ekstrakurikuler *</label>
+              <input type="text" id="eksNameInput" class="input-control" placeholder="mis. Paskibra, Pramuka, PMR, Futsal..." required>
+            </div>
+            <div class="form-group">
+              <label>Ikon Emoji</label>
+              <input type="text" id="eksIconInput" class="input-control" placeholder="mis. 🏸, ⛺, 🩺, ⚽" value="🌿">
+            </div>
+            <div class="form-group full">
+              <label>Keterangan / Area Taman</label>
+              <input type="text" id="eksDescInput" class="input-control" placeholder="Deskripsi singkat atau lokasi tanaman ekskul...">
+            </div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px">
+            <button type="button" id="eksResetFormBtn" class="btn btn-outline" style="padding:7px 12px;min-height:36px" hidden>Batal Edit</button>
+            <button type="submit" id="eksSaveBtn" class="btn btn-berry" style="padding:7px 16px;min-height:36px">💾 Simpan Ekskul</button>
+          </div>
+        </form>
+
+        <div class="journal-form-panel" style="margin-bottom:0">
+          <div class="journal-panel-title"><span>📋</span> Daftar Master Ekstrakurikuler (${ekskulList.length})</div>
+          <div style="display:grid;gap:8px;max-height:270px;overflow-y:auto">
+            ${ekskulList.map((e) => {
+              const isActive = String(e.is_active).toLowerCase() !== 'false';
+              return `
+                <div class="schedule-member-item" style="justify-content:space-between;flex-wrap:wrap">
+                  <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1">
+                    <span style="font-size:1.25rem">${escapeHtml(e.icon || '🌿')}</span>
+                    <div style="min-width:0">
+                      <strong style="font-size:0.9rem;color:var(--green-dark)">${escapeHtml(e.name)}</strong>
+                      <span class="badge" style="margin-left:6px;${isActive ? '' : 'background:#f1f5f9;color:#64748b'}">${isActive ? 'Aktif' : 'Diarsipkan'}</span>
+                      ${e.description ? `<div style="font-size:0.76rem;color:var(--text-muted)">${escapeHtml(e.description)}</div>` : ''}
+                    </div>
+                  </div>
+                  <div style="display:flex;gap:6px">
+                    <button type="button" class="btn-sm edit" data-eks-edit="${escapeHtml(e.id)}">Edit</button>
+                    <button type="button" class="btn-sm" data-eks-toggle="${escapeHtml(e.id)}">${isActive ? 'Arsipkan' : 'Aktifkan'}</button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      </div>
+    `);
+
+    const editIdInp = document.getElementById('eksEditId');
+    const headingEl = document.getElementById('eksFormHeading');
+    const nameInp = document.getElementById('eksNameInput');
+    const iconInp = document.getElementById('eksIconInput');
+    const descInp = document.getElementById('eksDescInput');
+    const resetBtn = document.getElementById('eksResetFormBtn');
+
+    function resetEkskulForm() {
+      editIdInp.value = '';
+      headingEl.textContent = 'Tambah Ekstrakurikuler Baru';
+      nameInp.value = '';
+      iconInp.value = '🌿';
+      descInp.value = '';
+      resetBtn.hidden = true;
+    }
+
+    resetBtn.addEventListener('click', resetEkskulForm);
+
+    document.querySelectorAll('[data-eks-edit]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = ekskulList.find((x) => x.id === btn.dataset.eksEdit);
+        if (!target) return;
+        editIdInp.value = target.id;
+        headingEl.textContent = `Edit Ekskul: ${target.name}`;
+        nameInp.value = target.name || '';
+        iconInp.value = target.icon || '🌿';
+        descInp.value = target.description || '';
+        resetBtn.hidden = false;
+        nameInp.focus();
+      });
+    });
+
+    document.querySelectorAll('[data-eks-toggle]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const target = ekskulList.find((x) => x.id === btn.dataset.eksToggle);
+        if (!target) return;
+        const currActive = String(target.is_active).toLowerCase() !== 'false';
+        const nextActive = currActive ? 'false' : 'true';
+        try {
+          if (API.hasApiUrl() && !isLocalFallbackMode()) {
+            const existsInRemote = (STATE.data.extracurriculars || []).some((x) => x.id === target.id);
+            if (existsInRemote) {
+              await API.postRequest({
+                action: 'updateEntity',
+                token: API.getActiveWriteToken(),
+                entity: 'Extracurriculars',
+                id: target.id,
+                payload: { is_active: nextActive }
+              });
+            } else {
+              await API.postRequest({
+                action: 'createEntity',
+                token: API.getActiveWriteToken(),
+                entity: 'Extracurriculars',
+                payload: { ...target, is_active: nextActive }
+              });
+            }
+            API.invalidatePublicCache();
+            const fresh = await API.getPublicBootstrap(true);
+            STATE.data = fresh.data;
+          } else {
+            const list = getMasterExtracurriculars().map((x) => x.id === target.id ? { ...x, is_active: nextActive } : x);
+            STATE.data.extracurriculars = list;
+            saveLocalEntityFallback('racketroot_local_extracurriculars', list);
+          }
+          showPublicToast(`${target.name} ${nextActive === 'true' ? 'diaktifkan kembali' : 'diarsipkan (riwayat jadwal tetap aman)'}.`, 'info');
+          openExtracurricularManagerModal();
+          renderJadwal();
+        } catch (err) {
+          showPublicToast(err.message, 'error');
+        }
+      });
+    });
+
+    document.getElementById('ekskulMasterForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const saveBtn = document.getElementById('eksSaveBtn');
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Menyimpan...';
+
+      const editId = editIdInp.value.trim();
+      const nameVal = nameInp.value.trim();
+      const iconVal = iconInp.value.trim() || '🌿';
+      const descVal = descInp.value.trim();
+      const slugVal = nameVal.toLowerCase().replace(/[^a-z0-9\s-]/g, '').trim().replace(/\s+/g, '-');
+
+      try {
+        if (API.hasApiUrl() && !isLocalFallbackMode()) {
+          if (editId) {
+            const existsInRemote = (STATE.data.extracurriculars || []).some((x) => x.id === editId);
+            if (existsInRemote) {
+              await API.postRequest({
+                action: 'updateEntity',
+                token: API.getActiveWriteToken(),
+                entity: 'Extracurriculars',
+                id: editId,
+                payload: { name: nameVal, slug: slugVal, icon: iconVal, description: descVal }
+              });
+            } else {
+              await API.postRequest({
+                action: 'createEntity',
+                token: API.getActiveWriteToken(),
+                entity: 'Extracurriculars',
+                payload: { name: nameVal, slug: slugVal, icon: iconVal, description: descVal, is_active: 'true', sort_order: 1 }
+              });
+            }
+          } else {
+            await API.postRequest({
+              action: 'createEntity',
+              token: API.getActiveWriteToken(),
+              entity: 'Extracurriculars',
+              payload: { name: nameVal, slug: slugVal, icon: iconVal, description: descVal, is_active: 'true', sort_order: ekskulList.length + 1 }
+            });
+          }
+          API.invalidatePublicCache();
+          const fresh = await API.getPublicBootstrap(true);
+          STATE.data = fresh.data;
+        } else {
+          const list = getMasterExtracurriculars();
+          if (editId) {
+            const idx = list.findIndex((x) => x.id === editId);
+            if (idx !== -1) list[idx] = { ...list[idx], name: nameVal, slug: slugVal, icon: iconVal, description: descVal };
+          } else {
+            list.push({
+              id: 'EKS-' + Date.now().toString(36).toUpperCase(),
+              name: nameVal,
+              slug: slugVal,
+              icon: iconVal,
+              description: descVal,
+              is_active: 'true',
+              sort_order: list.length + 1
+            });
+          }
+          STATE.data.extracurriculars = list;
+          saveLocalEntityFallback('racketroot_local_extracurriculars', list);
+        }
+        showPublicToast(editId ? 'Data ekstrakurikuler diperbarui.' : 'Ekstrakurikuler baru berhasil ditambahkan!');
+        openExtracurricularManagerModal();
+        renderJadwal();
+      } catch (err) {
+        showPublicToast(err.message, 'error');
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = '💾 Simpan Ekskul';
+      }
     });
   }
 
@@ -1803,42 +2144,97 @@
     const isEdit = Boolean(existingRec);
     const rec = existingRec || {};
     const dayMap = { Senin: 1, Selasa: 2, Rabu: 3, Kamis: 4, Jumat: 5, Sabtu: 6 };
+    const ekskulList = getMasterExtracurriculars();
+    const currentEksId = rec.ekskul_id || (STATE.scheduleEkskul || 'EKS-BULUTANGKIS');
+    const availableEks = ekskulList.filter((e) => String(e.is_active).toLowerCase() !== 'false' || e.id === currentEksId);
+    const knownPlants = (STATE.data && STATE.data.plants) ? STATE.data.plants : [];
+
     let members = parseScheduleMembers(rec.members_json);
     if (!members.length) members = [{ name: '', kelas: '' }];
 
-    openModal(isEdit ? `Edit Jadwal ${rec.day_name}` : 'Tambah Jadwal Piket Baru', `
+    let caredPlants = parseSchedulePlants(rec.plants_json);
+    if (!caredPlants.length) caredPlants = [{ name: '', code: '' }];
+
+    openModal(isEdit ? `✏️ Edit Jadwal (${rec.day_name})` : '➕ Tambah Jadwal Piket Ekskul', `
       <form id="scheduleEditForm">
-        <div class="public-form-grid">
-          <div class="form-group">
-            <label>Label Minggu *</label>
-            <input type="text" name="week_label" class="input-control" placeholder="mis. Minggu Pertama / Minggu Kedua" value="${escapeHtml(rec.week_label || defaultWeek || 'Minggu Pertama')}" required>
-          </div>
-          <div class="form-group">
-            <label>Hari *</label>
-            <select name="day_name" id="schDaySelect" class="input-control" required>
-              ${['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'].map((d) =>
-      `<option value="${d}" ${(rec.day_name || 'Senin') === d ? 'selected' : ''}>${d}</option>`
+        <!-- Bagian 1: Identitas Ekstrakurikuler -->
+        <div class="journal-form-panel">
+          <div class="journal-panel-title"><span>🏫</span> 1. Identitas Ekstrakurikuler</div>
+          <div class="public-form-grid">
+            <div class="form-group full">
+              <label>Pilih Ekstrakurikuler *</label>
+              <select name="ekskul_id" id="schEkskulSelect" class="input-control" required>
+                ${availableEks.map((e) =>
+      `<option value="${escapeHtml(e.id)}" data-ename="${escapeHtml(e.name)}" ${e.id === currentEksId ? 'selected' : ''}>${escapeHtml(e.icon || '🌿')} ${escapeHtml(e.name)}${String(e.is_active).toLowerCase() === 'false' ? ' (Diarsipkan)' : ''}</option>`
     ).join('')}
-            </select>
+              </select>
+            </div>
           </div>
         </div>
 
-        <div style="margin:14px 0">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-            <label style="font-weight:700;font-size:0.88rem;color:var(--green-dark)">Daftar Anggota Piket</label>
-            <button type="button" id="schAddMemberRowBtn" class="btn btn-outline" style="padding:6px 12px;min-height:34px;font-size:0.8rem">+ Tambah Anggota</button>
+        <!-- Bagian 2: Pengaturan Jadwal -->
+        <div class="journal-form-panel">
+          <div class="journal-panel-title"><span>📅</span> 2. Pengaturan Jadwal</div>
+          <div class="public-form-grid">
+            <div class="form-group">
+              <label>Label Minggu / Periode *</label>
+              <input type="text" name="week_label" class="input-control" placeholder="mis. Minggu Pertama / Minggu Kedua" value="${escapeHtml(rec.week_label || defaultWeek || 'Minggu Pertama')}" required>
+            </div>
+            <div class="form-group">
+              <label>Hari *</label>
+              <select name="day_name" id="schDaySelect" class="input-control" required>
+                ${['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'].map((d) =>
+      `<option value="${d}" ${(rec.day_name || 'Senin') === d ? 'selected' : ''}>${d}</option>`
+    ).join('')}
+              </select>
+            </div>
+            <div class="form-group full">
+              <label>Tanggal Jadwal (Opsional)</label>
+              <input type="date" name="schedule_date" class="input-control" value="${escapeHtml(rec.schedule_date || '')}">
+            </div>
+          </div>
+        </div>
+
+        <!-- Bagian 3: Tanaman yang Dirawat -->
+        <div class="journal-form-panel">
+          <div class="journal-panel-title" style="justify-content:space-between">
+            <span><span>🪴</span> 3. Tanaman yang Dirawat</span>
+            <button type="button" id="schAddPlantRowBtn" class="btn btn-outline" style="padding:5px 10px;min-height:30px;font-size:0.78rem">+ Tambah Tanaman</button>
+          </div>
+          <datalist id="schPlantNamesList">
+            ${knownPlants.map((p) => `<option value="${escapeHtml(p.local_name)}"></option>`).join('')}
+          </datalist>
+          <div id="schPlantsContainer" style="display:grid;gap:8px"></div>
+        </div>
+
+        <!-- Bagian 4: Anggota Piket -->
+        <div class="journal-form-panel">
+          <div class="journal-panel-title" style="justify-content:space-between">
+            <span><span>👥</span> 4. Anggota Piket</span>
+            <button type="button" id="schAddMemberRowBtn" class="btn btn-outline" style="padding:5px 10px;min-height:30px;font-size:0.78rem">+ Tambah Anggota</button>
           </div>
           <div id="schMembersContainer" style="display:grid;gap:8px"></div>
         </div>
 
-        <div class="public-form-grid">
-          <div class="form-group full">
-            <label>Tugas Perawatan Harian</label>
-            <input type="text" name="tasks" class="input-control" placeholder="Penyiraman, cek media, bersihkan gulma..." value="${escapeHtml(rec.tasks || '')}">
+        <!-- Bagian 5: Tugas Perawatan -->
+        <div class="journal-form-panel">
+          <div class="journal-panel-title"><span>🌱</span> 5. Tugas Perawatan</div>
+          <div class="public-form-grid">
+            <div class="form-group full">
+              <label>Deskripsi Aktivitas Perawatan</label>
+              <textarea name="tasks" class="input-control" rows="2" placeholder="Penyiraman, cek kelembapan media, pemupukan, bersihkan gulma...">${escapeHtml(rec.tasks || '')}</textarea>
+            </div>
           </div>
-          <div class="form-group full">
-            <label>Catatan Tambahan</label>
-            <input type="text" name="notes" class="input-control" placeholder="Catatan khusus untuk hari ini..." value="${escapeHtml(rec.notes || '')}">
+        </div>
+
+        <!-- Bagian 6: Catatan Tambahan -->
+        <div class="journal-form-panel">
+          <div class="journal-panel-title"><span>📝</span> 6. Catatan Tambahan</div>
+          <div class="public-form-grid">
+            <div class="form-group full">
+              <label>Keterangan Khusus Jadwal</label>
+              <input type="text" name="notes" class="input-control" placeholder="Catatan khusus untuk jadwal ini..." value="${escapeHtml(rec.notes || '')}">
+            </div>
           </div>
         </div>
 
@@ -1848,6 +2244,40 @@
         </div>
       </form>
     `);
+
+    const plantsBox = document.getElementById('schPlantsContainer');
+    function renderPlantInputs() {
+      plantsBox.innerHTML = caredPlants.map((p, idx) => `
+        <div class="sch-member-edit-row">
+          <span class="schedule-member-num">${idx + 1}</span>
+          <input type="text" list="schPlantNamesList" class="input-control" data-plt-idx="${idx}" data-plt-field="name" placeholder="Nama tanaman (mis. Stroberi, Kemangi)..." value="${escapeHtml(p.name || '')}" style="flex:2;min-width:140px">
+          <input type="text" class="input-control" data-plt-idx="${idx}" data-plt-field="code" placeholder="Kode/Pot (opsional)" value="${escapeHtml(p.code || '')}" style="flex:1;min-width:105px">
+          <button type="button" class="btn-sm del" data-plt-del="${idx}" title="Hapus tanaman">✕</button>
+        </div>
+      `).join('');
+
+      plantsBox.querySelectorAll('[data-plt-idx]').forEach((inp) => {
+        inp.addEventListener('input', () => {
+          caredPlants[Number(inp.dataset.pltIdx)][inp.dataset.pltField] = inp.value;
+        });
+      });
+      plantsBox.querySelectorAll('[data-plt-del]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (caredPlants.length <= 1) {
+            caredPlants[0] = { name: '', code: '' };
+          } else {
+            caredPlants.splice(Number(btn.dataset.pltDel), 1);
+          }
+          renderPlantInputs();
+        });
+      });
+    }
+    renderPlantInputs();
+
+    document.getElementById('schAddPlantRowBtn').addEventListener('click', () => {
+      caredPlants.push({ name: '', code: '' });
+      renderPlantInputs();
+    });
 
     const memBox = document.getElementById('schMembersContainer');
     function renderMemberInputs() {
@@ -1892,12 +2322,21 @@
       saveBtn.textContent = 'Menyimpan...';
 
       const fd = new FormData(e.target);
+      const eksSel = document.getElementById('schEkskulSelect');
+      const selectedOpt = eksSel.options[eksSel.selectedIndex];
+      const eksId = fd.get('ekskul_id');
+      const eksName = selectedOpt ? (selectedOpt.dataset.ename || '') : '';
       const dayName = fd.get('day_name');
       const cleanedMembers = members.filter((m) => String(m.name || '').trim() !== '');
+      const cleanedPlants = caredPlants.filter((p) => String(p.name || '').trim() !== '');
       const payload = {
+        ekskul_id: eksId,
+        ekskul_name: eksName,
         week_label: String(fd.get('week_label') || 'Minggu Pertama').trim(),
         day_name: dayName,
         day_order: dayMap[dayName] || 9,
+        schedule_date: String(fd.get('schedule_date') || '').trim(),
+        plants_json: JSON.stringify(cleanedPlants),
         members_json: JSON.stringify(cleanedMembers),
         tasks: String(fd.get('tasks') || '').trim(),
         notes: String(fd.get('notes') || '').trim(),

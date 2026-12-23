@@ -202,6 +202,35 @@
         { name: 'progress_notes', label: 'Catatan Perkembangan', type: 'textarea', full: true },
         { name: 'photo_url', label: 'Dokumentasi Foto (URL / Upload Drive)', type: 'image', full: true }
       ]
+    },
+    Extracurriculars: {
+      label: 'Master Ekstrakurikuler',
+      columns: ['icon', 'name', 'is_active', 'sort_order'],
+      fields: [
+        { name: 'name', label: 'Nama Ekstrakurikuler', type: 'text', required: true },
+        { name: 'slug', label: 'Slug (otomatis jika kosong)', type: 'text' },
+        { name: 'icon', label: 'Ikon Emoji', type: 'text' },
+        { name: 'sort_order', label: 'Urutan Tampil', type: 'number' },
+        { name: 'description', label: 'Keterangan / Area Taman', type: 'textarea', full: true },
+        { name: 'is_active', label: 'Status Aktif (false = Arsip)', type: 'select', options: ['true', 'false'] }
+      ]
+    },
+    Plant_Schedules: {
+      label: 'Jadwal Piket Ekskul',
+      columns: ['ekskul_name', 'week_label', 'day_name', 'status'],
+      fields: [
+        { name: 'ekskul_id', label: 'Ekstrakurikuler', type: 'relation', relEntity: 'Extracurriculars', relLabel: 'name', required: true },
+        { name: 'ekskul_name', label: 'Nama Ekstrakurikuler', type: 'text' },
+        { name: 'week_label', label: 'Label Minggu / Periode', type: 'text', required: true },
+        { name: 'day_name', label: 'Hari', type: 'select', options: ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'], required: true },
+        { name: 'day_order', label: 'Urutan Hari (1-6)', type: 'number' },
+        { name: 'schedule_date', label: 'Tanggal Jadwal (Opsional)', type: 'date' },
+        { name: 'plants_json', label: 'Tanaman yang Dirawat (JSON)', type: 'textarea', full: true },
+        { name: 'members_json', label: 'Daftar Anggota Piket (JSON)', type: 'textarea', full: true },
+        { name: 'tasks', label: 'Tugas Perawatan', type: 'textarea', full: true },
+        { name: 'notes', label: 'Catatan Tambahan', type: 'textarea', full: true },
+        { name: 'status', label: 'Status Publikasi', type: 'select', options: ['Published', 'Draft'] }
+      ]
     }
   };
 
