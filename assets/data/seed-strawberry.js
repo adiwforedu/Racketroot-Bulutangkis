@@ -215,12 +215,27 @@ window.RACKETROOT_SEED = {
       observer_name: 'Tim Ekskul Bulutangkis'
     }
   ],
+  extracurriculars: [
+    {
+      id: 'EKS-BULUTANGKIS',
+      name: 'Bulutangkis',
+      slug: 'bulutangkis',
+      icon: '🏸',
+      description: 'Ekstrakurikuler Bulutangkis SMAN 2 Ciamis',
+      is_active: 'true',
+      sort_order: 1
+    }
+  ],
   schedules: [
     {
       id: 'SCH-W1-01',
+      ekskul_id: 'EKS-BULUTANGKIS',
+      ekskul_name: 'Bulutangkis',
       week_label: 'Minggu Pertama',
       day_name: 'Senin',
       day_order: 1,
+      schedule_date: '',
+      plants_json: JSON.stringify([{ name: 'Stroberi', code: 'STR' }]),
       members_json: JSON.stringify([
         { name: 'Sri mulyani', kelas: 'X-E7' },
         { name: 'Cantika syahrani', kelas: 'XI-F6' },
@@ -233,9 +248,13 @@ window.RACKETROOT_SEED = {
     },
     {
       id: 'SCH-W1-02',
+      ekskul_id: 'EKS-BULUTANGKIS',
+      ekskul_name: 'Bulutangkis',
       week_label: 'Minggu Pertama',
       day_name: 'Selasa',
       day_order: 2,
+      schedule_date: '',
+      plants_json: JSON.stringify([{ name: 'Stroberi', code: 'STR' }]),
       members_json: JSON.stringify([
         { name: 'Nabilah ainun mahya', kelas: 'XI-F8' },
         { name: 'Risqia Azkiani F', kelas: 'XI. F10' },
@@ -248,9 +267,13 @@ window.RACKETROOT_SEED = {
     },
     {
       id: 'SCH-W1-03',
+      ekskul_id: 'EKS-BULUTANGKIS',
+      ekskul_name: 'Bulutangkis',
       week_label: 'Minggu Pertama',
       day_name: 'Rabu',
       day_order: 3,
+      schedule_date: '',
+      plants_json: JSON.stringify([{ name: 'Stroberi', code: 'STR' }]),
       members_json: JSON.stringify([
         { name: 'Alis Nur Aprilianti', kelas: 'XI.F-6' },
         { name: 'Khansa nurhalisa', kelas: 'XI-F8' },
@@ -263,9 +286,13 @@ window.RACKETROOT_SEED = {
     },
     {
       id: 'SCH-W1-04',
+      ekskul_id: 'EKS-BULUTANGKIS',
+      ekskul_name: 'Bulutangkis',
       week_label: 'Minggu Pertama',
       day_name: 'Kamis',
       day_order: 4,
+      schedule_date: '',
+      plants_json: JSON.stringify([{ name: 'Stroberi', code: 'STR' }]),
       members_json: JSON.stringify([
         { name: 'Fitriany Rachma Salsabila', kelas: 'X.E 1' },
         { name: 'Irhab labib muktabar', kelas: 'X.E7' },
@@ -278,9 +305,13 @@ window.RACKETROOT_SEED = {
     },
     {
       id: 'SCH-W1-05',
+      ekskul_id: 'EKS-BULUTANGKIS',
+      ekskul_name: 'Bulutangkis',
       week_label: 'Minggu Pertama',
       day_name: 'Jumat',
       day_order: 5,
+      schedule_date: '',
+      plants_json: JSON.stringify([{ name: 'Stroberi', code: 'STR' }]),
       members_json: JSON.stringify([
         { name: 'Ghina Chairunnisa Muliyani', kelas: 'X.E10' },
         { name: 'Faris luqmanul hakim', kelas: 'XI-F3' },
