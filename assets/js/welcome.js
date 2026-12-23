@@ -5,9 +5,8 @@
  * - Konfigurasi penuh via Dashboard Admin (Settings).
  */
 window.RacketrootWelcome = (function () {
-  const LAST_SHOWN_AT_KEY = 'racketroot_welcome_last_shown_at';
+  const SESSION_SHOWN_KEY = 'racketroot_welcome_tab_shown';
   const LAST_QUOTE_KEY = 'racketroot_last_welcome_quote_id';
-  const COOLDOWN_MS = 24 * 60 * 60 * 1000; // 24 jam
 
   const DEFAULT_TITLE = 'Selamat Datang di RACKETROOT!';
   const DEFAULT_MESSAGE = 'Mari jelajahi ensiklopedia digital tanaman, panduan budidaya bertahap, galeri multimedia, jadwal piket ekskul, dan jurnal pertumbuhan tanaman.';
@@ -170,9 +169,9 @@ window.RacketrootWelcome = (function () {
     return chosen;
   }
 
-  function recordWelcomeTimestamp() {
+  function markTabShown() {
     try {
-      localStorage.setItem(LAST_SHOWN_AT_KEY, String(Date.now()));
+      sessionStorage.setItem(SESSION_SHOWN_KEY, '1');
     } catch (e) {}
   }
 
@@ -194,8 +193,7 @@ window.RacketrootWelcome = (function () {
     if (!enabled) return false;
 
     try {
-      const lastShown = Number(localStorage.getItem(LAST_SHOWN_AT_KEY) || 0);
-      if (lastShown > 0 && (Date.now() - lastShown) < COOLDOWN_MS) {
+      if (sessionStorage.getItem(SESSION_SHOWN_KEY) === '1') {
         return false;
       }
     } catch (e) {}
@@ -238,10 +236,10 @@ window.RacketrootWelcome = (function () {
     `;
 
     document.body.appendChild(modalEl);
-    recordWelcomeTimestamp();
+    markTabShown();
 
     const closePopup = () => {
-      recordWelcomeTimestamp();
+      markTabShown();
       modalEl.classList.add('closing');
       setTimeout(() => {
         if (modalEl.parentNode) modalEl.remove();
@@ -264,8 +262,7 @@ window.RacketrootWelcome = (function () {
   }
 
   return {
-    LAST_SHOWN_AT_KEY,
-    COOLDOWN_MS,
+    SESSION_SHOWN_KEY,
     DEFAULT_TITLE,
     DEFAULT_MESSAGE,
     DEFAULT_QUOTES,
