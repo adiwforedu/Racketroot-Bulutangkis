@@ -1540,6 +1540,53 @@ button {
   font-weight: 800;
 }
 
+.schedule-ekskul-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--green-dark);
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  margin-bottom: 5px;
+  border: 1px solid rgba(27, 67, 50, 0.12);
+}
+
+.schedule-archived-tag {
+  background: #e2e8f0;
+  color: #475569;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.schedule-plants-box {
+  padding: 10px 16px;
+  background: #f6fbf7;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.schedule-plants-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.schedule-plant-chip {
+  display: inline-flex;
+  align-items: center;
+  background: #fff;
+  color: var(--green-dark);
+  border: 1px solid #cce3d4;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
 .schedule-day-count {
   background: rgba(255, 255, 255, 0.85);
   color: var(--green-dark);
@@ -1978,6 +2025,16 @@ button {
     padding: 8px 12px !important;
     font-size: 8pt !important;
     break-inside: avoid !important;
+  }
+
+  .schedule-plants-box {
+    padding: 6px 12px !important;
+    break-inside: avoid !important;
+  }
+
+  .schedule-plant-chip {
+    font-size: 7.4pt !important;
+    padding: 1px 7px !important;
   }
 }
 
