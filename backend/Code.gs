@@ -331,8 +331,8 @@ function requireAuthOrEditor(token, allowedRoles, entityName, op) {
     if (op === 'delete') {
       throw new Error('Penghapusan data memerlukan persetujuan Superadmin.');
     }
-    if (entityName !== 'Plant_Journals' && entityName !== 'Plant_Schedules' && entityName !== 'Extracurriculars') {
-      throw new Error('Kode akses editor hanya berlaku untuk Jurnal Pertumbuhan, Jadwal Piket, dan Master Ekskul.');
+    if (entityName !== 'Plant_Journals' && entityName !== 'Plant_Schedules') {
+      throw new Error('Kode akses editor hanya berlaku untuk Jurnal Pertumbuhan dan Jadwal Piket. Pengelolaan Ekstrakurikuler memerlukan login Admin.');
     }
     return {
       userId: 'EDITOR-CODE',
