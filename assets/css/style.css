@@ -975,6 +975,182 @@ button {
 }
 
 /* ==========================================================================
+   POPUP SELAMAT DATANG & KUTIPAN INSPIRATIF
+   ========================================================================== */
+.welcome-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 36, 25, 0.56);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  z-index: 1300;
+  animation: welcomeFadeIn 0.22s ease;
+}
+
+.welcome-modal-backdrop.closing {
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+@keyframes welcomeFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.welcome-modal-card {
+  position: relative;
+  width: 100%;
+  max-width: 500px;
+  max-height: 92vh;
+  overflow-y: auto;
+  background: linear-gradient(180deg, #ffffff 0%, #f5fbf6 100%);
+  border: 1px solid #d5e8da;
+  border-radius: 24px;
+  padding: 30px 26px 24px;
+  box-shadow: 0 24px 54px rgba(27, 67, 50, 0.24);
+  text-align: center;
+}
+
+.welcome-close-x {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid #dce9e0;
+  background: #fff;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.welcome-close-x:hover {
+  background: var(--bg-soft);
+  color: var(--green-dark);
+}
+
+.welcome-icon-badge {
+  width: 60px;
+  height: 60px;
+  margin: 0 auto 14px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #2d6a4f, #40916c);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 1.85rem;
+  box-shadow: 0 10px 22px rgba(45, 106, 79, 0.26);
+}
+
+.welcome-title {
+  margin: 0 0 8px;
+  font-size: 1.42rem;
+  font-weight: 800;
+  color: var(--green-dark);
+  line-height: 1.25;
+}
+
+.welcome-message {
+  margin: 0 0 18px;
+  font-size: 0.94rem;
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
+.welcome-quote-box {
+  background: #ffffff;
+  border: 1px solid #d7eadc;
+  border-left: 4px solid var(--green-primary);
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-bottom: 20px;
+  text-align: left;
+  box-shadow: 0 4px 14px rgba(27, 67, 50, 0.05);
+}
+
+.welcome-quote-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.welcome-quote-cat {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--green-primary);
+  background: var(--bg-soft);
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.welcome-quote-type {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #52665c;
+  background: #f1f5f3;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.welcome-quote-text {
+  margin: 0 0 8px;
+  font-size: 0.92rem;
+  font-style: italic;
+  color: var(--text-main);
+  line-height: 1.58;
+}
+
+.welcome-quote-source {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--green-dark);
+  text-align: right;
+}
+
+.welcome-cta-btn {
+  width: 100%;
+  min-height: 46px;
+  padding: 12px 22px;
+  border: none;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #2d6a4f, #1b4332);
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(27, 67, 50, 0.24);
+  transition: var(--transition);
+}
+
+.welcome-cta-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 24px rgba(27, 67, 50, 0.32);
+}
+
+@media (max-width: 520px) {
+  .welcome-modal-card {
+    padding: 24px 18px 20px;
+    border-radius: 20px;
+  }
+  .welcome-title {
+    font-size: 1.22rem;
+  }
+  .welcome-message {
+    font-size: 0.88rem;
+  }
+}
+
+/* ==========================================================================
    MODUL JURNAL PUBLIK, MODE EDITOR & JADWAL PIKET EKSKUL BULUTANGKIS
    ========================================================================== */
 
