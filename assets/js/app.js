@@ -271,7 +271,7 @@
         renderJurnal();
         break;
       case 'jadwal':
-        updateTopbarHeader('Jadwal Piket Tanaman Ekskul Bulutangkis', 'Pembagian jadwal perawatan tanaman harian anggota ekstrakurikuler bulutangkis');
+        updateTopbarHeader('Jadwal Piket Tanaman Ekskul', 'Pembagian jadwal perawatan tanaman harian seluruh ekstrakurikuler SMAN 2 Ciamis');
         renderJadwal();
         break;
       case 'artikel':
@@ -1691,7 +1691,42 @@
   }
 
   function parseSchedulePlants(raw) {
-    return parseJsonList(raw);
+    if (!raw) return [];
+    let items = [];
+    if (Array.isArray(raw)) {
+      items = raw;
+    } else if (typeof raw === 'object') {
+      items = [raw];
+    } else {
+      const str = String(raw).trim();
+      if (!str) return [];
+      try {
+        const parsed = JSON.parse(str);
+        if (Array.isArray(parsed)) {
+          items = parsed;
+        } else if (parsed && typeof parsed === 'object') {
+          items = [parsed];
+        } else if (typeof parsed === 'string' && parsed.trim()) {
+          items = parsed.split(/[,;\n]+/);
+        }
+      } catch (e) {
+        items = str.split(/[,;\n]+/);
+      }
+    }
+    return items
+      .map((item) => {
+        if (typeof item === 'string') {
+          return { name: item.trim(), code: '' };
+        }
+        if (item && typeof item === 'object') {
+          return {
+            name: String(item.name || item.plant_name || item.local_name || '').trim(),
+            code: String(item.code || item.plant_code || '').trim()
+          };
+        }
+        return null;
+      })
+      .filter((p) => p && p.name !== '');
   }
 
   function getMasterExtracurriculars() {
@@ -1747,7 +1782,7 @@
       if (!matchWeek || !matchEks || !matchDay) return false;
       if (!q) return true;
       const members = parseScheduleMembers(s.members_json);
-      const plants = parseSchedulePlants(s.plants_json);
+      const plants = parseSchedulePlants(s.plants_json || s.plants || s.plant_name);
       const haystack = [
         eks.name, s.week_label, s.day_name, s.schedule_date, s.tasks, s.notes,
         members.map((m) => `${m.name} ${m.kelas}`).join(' '),
@@ -1810,7 +1845,7 @@
       const eks = resolveScheduleEkskul(day, ekskulList);
       const isArchivedEks = String(eks.is_active).toLowerCase() === 'false';
       const members = parseScheduleMembers(day.members_json);
-      const plants = parseSchedulePlants(day.plants_json);
+      const plants = parseSchedulePlants(day.plants_json || day.plants || day.plant_name);
       return `
                 <article class="schedule-day-card">
                   <div class="schedule-day-header">
@@ -1953,7 +1988,7 @@
     let members = parseScheduleMembers(rec.members_json);
     if (!members.length) members = [{ name: '', kelas: '' }];
 
-    let caredPlants = parseSchedulePlants(rec.plants_json);
+    let caredPlants = parseSchedulePlants(rec.plants_json || rec.plants || rec.plant_name);
     if (!caredPlants.length) caredPlants = [{ name: '', code: '' }];
 
     openModal(isEdit ? `✏️ Edit Jadwal (${rec.day_name})` : '➕ Tambah Jadwal Piket Ekskul', `
