@@ -61,11 +61,16 @@ var SHEETS_SCHEMA = {
     'stem_leaf_condition', 'flower_fruit_condition', 'media_condition',
     'watering_status', 'fertilizing_status', 'care_actions', 'pest_disease',
     'issues_found', 'handling_actions', 'progress_notes', 'photo_url',
-    'observer_name', 'created_at', 'updated_at'
+    'observer_name', 'created_at', 'updated_at',
+    'weather_condition', 'temperature_c', 'media_moisture', 'growth_phase', 'weeding_status'
   ],
   Plant_Schedules: [
-    'id', 'week_label', 'day_name', 'day_order', 'members_json', 'tasks',
+    'id', 'ekskul_id', 'ekskul_name', 'week_label', 'day_name', 'day_order',
+    'schedule_date', 'plants_json', 'members_json', 'tasks',
     'notes', 'status', 'created_at', 'updated_at'
+  ],
+  Extracurriculars: [
+    'id', 'name', 'slug', 'icon', 'description', 'is_active', 'sort_order', 'created_at', 'updated_at'
   ],
   Admin_Users: [
     'id', 'username', 'full_name', 'email', 'role', 'password_salt',
@@ -83,13 +88,13 @@ var SHEETS_SCHEMA = {
 var PUBLIC_READABLE_ENTITIES = [
   'Plants', 'Categories', 'Classifications', 'Cultivation_Guides',
   'Articles', 'Infographics', 'Videos', 'Gallery', 'References', 'Settings',
-  'Plant_Journals', 'Plant_Schedules'
+  'Plant_Journals', 'Plant_Schedules', 'Extracurriculars'
 ];
 
 var ADMIN_CRUD_ENTITIES = [
   'Plants', 'Categories', 'Classifications', 'Cultivation_Guides',
   'Articles', 'Infographics', 'Videos', 'Gallery', 'Plant_Journals',
-  'Plant_Schedules', 'References', 'Settings', 'Admin_Users'
+  'Plant_Schedules', 'Extracurriculars', 'References', 'Settings', 'Admin_Users'
 ];
 
 // ============================================================================
@@ -326,8 +331,8 @@ function requireAuthOrEditor(token, allowedRoles, entityName, op) {
     if (op === 'delete') {
       throw new Error('Penghapusan data memerlukan persetujuan Superadmin.');
     }
-    if (entityName !== 'Plant_Journals' && entityName !== 'Plant_Schedules') {
-      throw new Error('Kode akses editor hanya berlaku untuk Jurnal Pertumbuhan dan Jadwal Piket.');
+    if (entityName !== 'Plant_Journals' && entityName !== 'Plant_Schedules' && entityName !== 'Extracurriculars') {
+      throw new Error('Kode akses editor hanya berlaku untuk Jurnal Pertumbuhan, Jadwal Piket, dan Master Ekskul.');
     }
     return {
       userId: 'EDITOR-CODE',
@@ -537,6 +542,7 @@ function getPublicBootstrapData() {
   var gallery = getPublishedRows('Gallery');
   var journals = readAllRows('Plant_Journals');
   var schedules = getPublishedRows('Plant_Schedules');
+  var extracurriculars = readAllRows('Extracurriculars');
   var references = getPublishedRows('References');
   var settingsRows = readAllRows('Settings');
 
@@ -557,6 +563,7 @@ function getPublicBootstrapData() {
     gallery: gallery,
     journals: journals,
     schedules: schedules,
+    extracurriculars: extracurriculars,
     references: references,
     settings: settingsMap
   };
@@ -599,6 +606,7 @@ function getAdminBootstrapData(role) {
     Gallery: readAllRows('Gallery'),
     Plant_Journals: readAllRows('Plant_Journals'),
     Plant_Schedules: readAllRows('Plant_Schedules'),
+    Extracurriculars: readAllRows('Extracurriculars'),
     References: readAllRows('References'),
     Settings: readAllRows('Settings')
   };
@@ -617,6 +625,7 @@ function createRow(sheetName, payload, user) {
     if (!sheet) throw new Error('Sheet ' + sheetName + ' tidak ditemukan.');
 
     var schema = SHEETS_SCHEMA[sheetName];
+    var sheetHeaders = ensureSheetSchemaColumns(sheet, schema);
     var now = nowIso();
     var record = {};
 
@@ -666,7 +675,9 @@ function createRow(sheetName, payload, user) {
       else record[col] = payload[col] !== undefined && payload[col] !== null ? sanitizeCellValue(payload[col]) : '';
     });
 
-    var rowValues = schema.map(function (col) { return record[col]; });
+    var rowValues = sheetHeaders.map(function (col) {
+      return record.hasOwnProperty(col) ? record[col] : '';
+    });
     sheet.appendRow(rowValues);
 
     if (sheetName === 'Admin_Users') return sanitizeUserRow(record);
@@ -701,10 +712,38 @@ function updateRow(sheetName, id, payload, user) {
   }
 }
 
+function ensureSheetSchemaColumns(sheet, schema) {
+  if (!sheet || !schema || !schema.length) return schema || [];
+  var lastCol = sheet.getLastColumn();
+  if (sheet.getLastRow() === 0 || lastCol === 0) {
+    sheet.getRange(1, 1, 1, schema.length).setValues([schema]);
+    sheet.getRange(1, 1, 1, schema.length).setFontWeight('bold').setBackground('#e8f5e9');
+    sheet.setFrozenRows(1);
+    return schema.slice();
+  }
+  var existingHeaders = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  var missing = [];
+  for (var i = 0; i < schema.length; i++) {
+    if (existingHeaders.indexOf(schema[i]) === -1) {
+      missing.push(schema[i]);
+    }
+  }
+  if (missing.length > 0) {
+    sheet.getRange(1, lastCol + 1, 1, missing.length).setValues([missing]);
+    sheet.getRange(1, lastCol + 1, 1, missing.length).setFontWeight('bold').setBackground('#e8f5e9');
+    existingHeaders = existingHeaders.concat(missing);
+  }
+  return existingHeaders;
+}
+
 function updateRowInternal(sheetName, id, patchObj) {
   var ss = getSpreadsheet();
   var sheet = ss.getSheetByName(sheetName);
   if (!sheet) throw new Error('Sheet ' + sheetName + ' tidak ditemukan.');
+
+  if (SHEETS_SCHEMA[sheetName]) {
+    ensureSheetSchemaColumns(sheet, SHEETS_SCHEMA[sheetName]);
+  }
 
   var lastRow = sheet.getLastRow();
   var lastCol = sheet.getLastColumn();
@@ -851,7 +890,7 @@ function generatePrefixId(sheetName) {
     Plants: 'PLT', Categories: 'CAT', Classifications: 'CLS',
     Cultivation_Guides: 'GDE', Articles: 'ART', Infographics: 'INF',
     Videos: 'VID', Gallery: 'GAL', Plant_Journals: 'JRN', Plant_Schedules: 'SCH',
-    Admin_Users: 'USR', References: 'REF', Settings: 'SET'
+    Extracurriculars: 'EKS', Admin_Users: 'USR', References: 'REF', Settings: 'SET'
   };
   var p = prefixMap[sheetName] || 'DAT';
   return p + '-' + Utilities.getUuid().slice(0, 8).toUpperCase();
@@ -896,11 +935,7 @@ function setupRacketrootDatabase() {
       sheet = ss.insertSheet(sheetName);
     }
     var headers = SHEETS_SCHEMA[sheetName];
-    if (sheet.getLastRow() === 0) {
-      sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
-      sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold').setBackground('#e8f5e9');
-      sheet.setFrozenRows(1);
-    }
+    ensureSheetSchemaColumns(sheet, headers);
   });
 
   // Hapus sheet default 'Sheet1' jika kosong dan tidak dipakai
@@ -911,6 +946,7 @@ function setupRacketrootDatabase() {
 
   seedInitialAdminUser();
   seedStrawberryData();
+  seedInitialExtracurriculars();
   seedInitialScheduleData();
   Logger.log('Setup RACKETROOT selesai. Spreadsheet ID: ' + ss.getId());
 }
@@ -1118,6 +1154,28 @@ function seedStrawberryData() {
   });
 }
 
+function seedInitialExtracurriculars() {
+  var existing = readAllRows('Extracurriculars');
+  if (existing.length > 0) return;
+
+  var ss = getSpreadsheet();
+  var sheet = ss.getSheetByName('Extracurriculars');
+  if (!sheet) return;
+  var now = nowIso();
+
+  sheet.appendRow([
+    'EKS-BULUTANGKIS',
+    'Bulutangkis',
+    'bulutangkis',
+    '🏸',
+    'Ekstrakurikuler Bulutangkis SMAN 2 Ciamis',
+    'true',
+    1,
+    now,
+    now
+  ]);
+}
+
 function seedInitialScheduleData() {
   var existing = readAllRows('Plant_Schedules');
   if (existing.length > 0) return;
@@ -1200,10 +1258,11 @@ function seedInitialScheduleData() {
     }
   ];
 
+  var defaultPlants = JSON.stringify([{ name: 'Stroberi', code: 'STR' }]);
   week1.forEach(function (d) {
     sheet.appendRow([
-      d.id, d.week_label, d.day_name, d.day_order,
-      JSON.stringify(d.members), d.tasks, d.notes, 'Published', now, now
+      d.id, 'EKS-BULUTANGKIS', 'Bulutangkis', d.week_label, d.day_name, d.day_order,
+      '', defaultPlants, JSON.stringify(d.members), d.tasks, d.notes, 'Published', now, now
     ]);
   });
 }
