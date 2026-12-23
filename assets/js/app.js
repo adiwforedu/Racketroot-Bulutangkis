@@ -1900,10 +1900,18 @@
     if (printBtn) {
       printBtn.addEventListener('click', () => {
         const prevTitle = document.title;
-        const eksObj = ekskulList.find((e) => e.id === STATE.scheduleEkskul);
-        const eksLabel = eksObj ? eksObj.name : 'Semua Ekskul';
-        const wkLabel = STATE.scheduleWeek === '__ALL__' ? 'Semua Periode' : (STATE.scheduleWeek || 'Minggu Pertama');
-        document.title = `Racketroot - Jadwal Piket - ${eksLabel} - ${wkLabel}`;
+        const selectedEksObj = ekskulList.find((e) => e.id === STATE.scheduleEkskul);
+        const visibleEksIds = [...new Set(filteredItems.map((s) => resolveScheduleEkskul(s, ekskulList).id))];
+        const inferredEksObj = !selectedEksObj && visibleEksIds.length === 1
+          ? ekskulList.find((e) => e.id === visibleEksIds[0])
+          : null;
+        const targetEks = selectedEksObj || inferredEksObj;
+        const rawEksName = targetEks ? String(targetEks.name || '').trim() : '';
+        const cleanEksName = rawEksName.replace(/[\\/:*?"<>|]+/g, '').trim();
+        const eksPart = cleanEksName
+          ? (/^ekskul\b/i.test(cleanEksName) ? cleanEksName : `Ekskul ${cleanEksName}`)
+          : 'Semua Ekskul';
+        document.title = `Jadwal Piket_${eksPart}`;
         const cleanup = () => {
           document.title = prevTitle;
           window.removeEventListener('afterprint', cleanup);
