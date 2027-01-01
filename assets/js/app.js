@@ -49,6 +49,7 @@
     { id: 'multimedia', label: 'Galeri Multimedia', icon: '🎬', target: 'multimedia', group: '' },
     { id: 'jurnal', label: 'Jurnal Pertumbuhan', icon: '📓', target: 'jurnal', group: '' },
     { id: 'jadwal', label: 'Jadwal Piket Ekskul', icon: '🏸', target: 'jadwal', group: '' },
+    { id: 'ecomarket', label: 'EcoMarket', icon: '🛒', target: 'ecomarket', group: '' },
     { id: 'artikel', label: 'Artikel & Info', icon: '📰', target: 'artikel', group: 'PENGETAHUAN' },
     { id: 'tentang', label: 'Tentang Aplikasi', icon: 'ℹ️', target: 'tentang', group: 'PENGETAHUAN' }
   ];
@@ -116,6 +117,9 @@
           }
           if (!menus.some((m) => m.target === 'jadwal')) {
             menus.splice(Math.min(5, menus.length), 0, { id: 'jadwal', label: 'Jadwal Piket Ekskul', icon: '🏸', target: 'jadwal', group: '' });
+          }
+          if (!menus.some((m) => m.target === 'ecomarket')) {
+            menus.splice(Math.min(6, menus.length), 0, { id: 'ecomarket', label: 'EcoMarket', icon: '🛒', target: 'ecomarket', group: '' });
           }
         }
       } catch (e) { }
@@ -185,7 +189,7 @@
       STATE.currentView = 'detail-tanaman';
       STATE.selectedPlantId = parts[1];
     } else {
-      STATE.currentView = ['beranda', 'ensiklopedia', 'budidaya', 'multimedia', 'jurnal', 'jadwal', 'artikel', 'tentang'].includes(view)
+      STATE.currentView = ['beranda', 'ensiklopedia', 'budidaya', 'multimedia', 'jurnal', 'jadwal', 'ecomarket', 'artikel', 'tentang'].includes(view)
         ? view
         : 'beranda';
     }
@@ -273,6 +277,10 @@
       case 'jadwal':
         updateTopbarHeader('Jadwal Piket Tanaman Ekskul', 'Pembagian jadwal perawatan tanaman harian seluruh ekstrakurikuler SMAN 2 Ciamis');
         renderJadwal();
+        break;
+      case 'ecomarket':
+        updateTopbarHeader(s.em_store_name || 'EcoMarket – Marketplace Sekolah', s.em_hero_subtitle || 'Katalog produk kewirausahaan murid, pupuk organik, dan pemesanan online');
+        if (window.EcoMarketPublic) window.EcoMarketPublic.init(appRoot, s);
         break;
       case 'artikel':
         updateTopbarHeader('Artikel & Pengetahuan', 'Artikel edukasi, tips budidaya, fakta ilmiah, dan inovasi pertanian berbasis KKA');

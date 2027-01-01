@@ -405,16 +405,41 @@
     document.title = `Dashboard Admin – ${siteTitle}`;
   }
 
+  const ADMIN_CACHE_KEY = 'racketroot_admin_bootstrap_cache';
+
   async function loadAdminData() {
-    adminContent.innerHTML = '<div class="admin-card">Memuat data dari Google Sheets...</div>';
+    let usedCache = false;
+    try {
+      const cached = JSON.parse(sessionStorage.getItem(ADMIN_CACHE_KEY) || 'null');
+      if (cached && cached.data && typeof cached.data === 'object') {
+        ADMIN_STATE.data = cached.data;
+        applyAdminBranding();
+        renderSection();
+        usedCache = true;
+      }
+    } catch (e) {}
+
+    if (!usedCache) {
+      adminContent.innerHTML = '<div class="admin-card">Memuat data dari Google Sheets...</div>';
+    }
+
     try {
       const res = await API.postRequest({ action: 'getAdminBootstrap', token: API.getToken() });
       ADMIN_STATE.data = res.data || {};
+      try {
+        sessionStorage.setItem(ADMIN_CACHE_KEY, JSON.stringify({ ts: Date.now(), data: ADMIN_STATE.data }));
+      } catch (e) {}
       applyAdminBranding();
-      renderSection();
+      // Jangan menimpa tampilan jika admin sudah berpindah ke modul EcoMarket saat sinkronisasi latar belakang
+      if (!(ADMIN_STATE.activeSection && ADMIN_STATE.activeSection.startsWith('EM_'))) {
+        renderSection();
+      }
     } catch (err) {
-      showToast(err.message, 'error');
+      if (!usedCache) {
+        showToast(err.message, 'error');
+      }
       if (/sesi|token|kedaluwarsa/i.test(err.message)) {
+        sessionStorage.removeItem(ADMIN_CACHE_KEY);
         API.clearSession();
         dashboardView.hidden = true;
         loginView.hidden = false;
@@ -424,6 +449,11 @@
 
   function renderSection() {
     const sec = ADMIN_STATE.activeSection;
+    if (sec && sec.startsWith('EM_') && window.EcoMarketAdmin) {
+      sectionHeading.textContent = 'EcoMarket – ' + sec.replace('EM_', '');
+      window.EcoMarketAdmin.renderSection(sec, adminContent);
+      return;
+    }
     if (sec === 'overview') {
       sectionHeading.textContent = 'Ringkasan Dashboard';
       renderOverview();
@@ -483,6 +513,7 @@
       { id: 'multimedia', label: 'Galeri Multimedia', icon: '🎬', target: 'multimedia', group: '' },
       { id: 'jurnal', label: 'Jurnal Pertumbuhan', icon: '📓', target: 'jurnal', group: '' },
       { id: 'jadwal', label: 'Jadwal Piket Ekskul', icon: '🏸', target: 'jadwal', group: '' },
+      { id: 'ecomarket', label: 'EcoMarket', icon: '🛒', target: 'ecomarket', group: '' },
       { id: 'artikel', label: 'Artikel & Info', icon: '📰', target: 'artikel', group: 'PENGETAHUAN' },
       { id: 'tentang', label: 'Tentang Aplikasi', icon: 'ℹ️', target: 'tentang', group: 'PENGETAHUAN' }
     ];
@@ -736,6 +767,50 @@
         </div>
       </div>
 
+      <div class="admin-card">
+        <h3 style="margin-top:0;color:var(--green-dark)">🛒 Pengaturan EcoMarket (Marketplace Kewirausahaan Sekolah)</h3>
+        <p style="font-size:0.86rem;color:var(--text-muted);margin-top:-6px;margin-bottom:14px">
+          Ubah nama toko, banner, kategori produk, rekening pembayaran, lokasi ambil di sekolah, dan ongkir secara dinamis.
+        </p>
+        <form id="ecomarketSettingsForm" class="form-grid">
+          <div class="form-group">
+            <label>Nama Toko EcoMarket</label>
+            <input type="text" name="em_store_name" class="input-control" value="${escapeHtml(getVal('em_store_name', 'EcoMarket – Marketplace Kewirausahaan Sekolah'))}" required>
+          </div>
+          <div class="form-group">
+            <label>Biaya Pengiriman Standar (Rp)</label>
+            <input type="number" name="em_default_shipping_cost" class="input-control" min="0" value="${escapeHtml(getVal('em_default_shipping_cost', '5000'))}">
+          </div>
+          <div class="form-group full">
+            <label>Subjudul / Deskripsi Banner EcoMarket</label>
+            <textarea name="em_hero_subtitle" class="input-control" rows="2">${escapeHtml(getVal('em_hero_subtitle', 'Produk pupuk organik hasil produksi murid, hasil pertanian, olahan, dan karya kewirausahaan SMAN 2 Ciamis.'))}</textarea>
+          </div>
+          <div class="form-group full">
+            <label>Daftar Kategori Produk (pisahkan dengan koma)</label>
+            <input type="text" name="em_categories" class="input-control" value="${escapeHtml(getVal('em_categories', 'Pupuk Organik,Hasil Pertanian,Produk Olahan,Produk Kerajinan,Produk Kewirausahaan Murid,Produk Lainnya'))}">
+          </div>
+          <div class="form-group">
+            <label>Metode Pembayaran Manual (pisahkan dengan koma)</label>
+            <input type="text" name="em_payment_methods" class="input-control" value="${escapeHtml(getVal('em_payment_methods', 'Transfer Bank,QRIS,E-Wallet,Tunai di Sekolah'))}">
+          </div>
+          <div class="form-group">
+            <label>Nomor WhatsApp Pengelola / Koperasi (opsional)</label>
+            <input type="text" name="em_whatsapp_contact" class="input-control" placeholder="08xxxxxxxxxx" value="${escapeHtml(getVal('em_whatsapp_contact', ''))}">
+          </div>
+          <div class="form-group full">
+            <label>Informasi Rekening / Tujuan Pembayaran Manual</label>
+            <input type="text" name="em_bank_info" class="input-control" value="${escapeHtml(getVal('em_bank_info', 'Bank BRI - 0123-01-000456-50-1 a.n. Koperasi SMAN 2 Ciamis'))}">
+          </div>
+          <div class="form-group full">
+            <label>Lokasi Pengambilan di Sekolah (pisahkan dengan koma)</label>
+            <input type="text" name="em_pickup_locations" class="input-control" value="${escapeHtml(getVal('em_pickup_locations', 'Koperasi Sekolah,Greenhouse SMAN 2 Ciamis,Pos Satpam Utama'))}">
+          </div>
+          <div class="form-group full" style="flex-direction:row;justify-content:flex-end">
+            <button type="submit" class="btn btn-berry">💾 Simpan Pengaturan EcoMarket</button>
+          </div>
+        </form>
+      </div>
+
       <div id="rawSettingsWrap"></div>
     `;
 
@@ -832,6 +907,36 @@
         showToast(err.message, 'error');
       }
     });
+
+    const emSettingsForm = document.getElementById('ecomarketSettingsForm');
+    if (emSettingsForm) {
+      emSettingsForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const btn = e.target.querySelector('button[type="submit"]');
+        if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan...'; }
+        try {
+          await upsertSetting('em_store_name', fd.get('em_store_name'), 'Nama toko EcoMarket');
+          await upsertSetting('em_hero_subtitle', fd.get('em_hero_subtitle'), 'Subjudul banner EcoMarket');
+          await upsertSetting('em_categories', fd.get('em_categories'), 'Daftar kategori produk EcoMarket');
+          await upsertSetting('em_payment_methods', fd.get('em_payment_methods'), 'Metode pembayaran manual EcoMarket');
+          await upsertSetting('em_bank_info', fd.get('em_bank_info'), 'Info rekening pembayaran EcoMarket');
+          await upsertSetting('em_pickup_locations', fd.get('em_pickup_locations'), 'Lokasi pengambilan barang EcoMarket');
+          await upsertSetting('em_default_shipping_cost', fd.get('em_default_shipping_cost'), 'Biaya pengiriman standar EcoMarket');
+          await upsertSetting('em_whatsapp_contact', fd.get('em_whatsapp_contact'), 'Nomor WhatsApp pengelola EcoMarket');
+          API.invalidatePublicCache();
+          try {
+            sessionStorage.setItem(ADMIN_CACHE_KEY, JSON.stringify({ ts: Date.now(), data: ADMIN_STATE.data }));
+            sessionStorage.removeItem('racketroot_em_catalog_cache');
+          } catch (errCache) {}
+          showToast('Pengaturan EcoMarket berhasil disimpan!');
+        } catch (err) {
+          showToast(err.message, 'error');
+        } finally {
+          if (btn) { btn.disabled = false; btn.textContent = '💾 Simpan Pengaturan EcoMarket'; }
+        }
+      });
+    }
 
     const brandIconInp = document.getElementById('brandIconInput');
     const brandPreviewWrap = document.getElementById('brandLogoPreviewWrap');
