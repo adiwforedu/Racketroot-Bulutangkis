@@ -1,0 +1,165 @@
+/* ============================================================================
+ * ECOMARKET – Gaya UI/UX Terintegrasi dengan Identitas Visual RACKETROOT
+ * Mewarisi variabel warna (--green-*, --berry-*, --border-color) dari style.css
+ * ============================================================================ */
+
+.em-hero {
+  background: linear-gradient(135deg, var(--green-dark) 0%, var(--green-primary) 100%);
+  color: #fff;
+  border-radius: 18px;
+  padding: 24px 28px;
+  margin-bottom: 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.em-hero h2 {
+  margin: 0 0 6px 0;
+  font-size: 1.5rem;
+}
+
+.em-hero p {
+  margin: 0;
+  opacity: 0.92;
+  font-size: 0.95rem;
+}
+
+.em-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.em-tab-btn {
+  padding: 9px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: #fff;
+  color: var(--green-dark);
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.em-tab-btn.active {
+  background: var(--green-primary);
+  color: #fff;
+  border-color: var(--green-primary);
+}
+
+.em-product-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.em-product-card {
+  background: #fff;
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.em-product-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 24px rgba(27, 67, 50, 0.08);
+}
+
+.em-product-img {
+  width: 100%;
+  height: 165px;
+  object-fit: cover;
+  background: var(--green-light);
+}
+
+.em-product-body {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+
+.em-badge-cat {
+  display: inline-block;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--green-light);
+  color: var(--green-dark);
+  width: fit-content;
+}
+
+.em-price {
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: var(--green-primary);
+}
+
+.em-stock-info {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.em-card-actions {
+  margin-top: auto;
+  padding-top: 10px;
+  display: flex;
+  gap: 8px;
+}
+
+.em-cart-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.em-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.em-stat-card {
+  background: #fff;
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  padding: 14px 16px;
+}
+
+.em-stat-card small {
+  color: var(--text-muted);
+  display: block;
+  margin-bottom: 4px;
+}
+
+.em-stat-card strong {
+  font-size: 1.3rem;
+  color: var(--green-dark);
+}
+
+.em-form label {
+  display: block;
+  font-weight: 600;
+  font-size: 0.88rem;
+  color: var(--green-dark);
+  margin-bottom: 6px;
+}
+
+.em-form .input-control {
+  width: 100%;
+  box-sizing: border-box;
+}
+
