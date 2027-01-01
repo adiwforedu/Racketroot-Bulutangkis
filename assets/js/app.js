@@ -280,7 +280,11 @@
         break;
       case 'ecomarket':
         updateTopbarHeader(s.em_store_name || 'EcoMarket – Marketplace Sekolah', s.em_hero_subtitle || 'Katalog produk kewirausahaan murid, pupuk organik, dan pemesanan online');
-        if (window.EcoMarketPublic) window.EcoMarketPublic.init(appRoot, s);
+        if (window.EcoMarketPublic) {
+          window.EcoMarketPublic.init(appRoot, s);
+        } else {
+          appRoot.innerHTML = '<div class="info-panel" style="color:var(--berry-red)">Modul EcoMarket (<code>assets/js/ecomarket.js</code>) belum termuat. Pastikan file sudah ter-upload ke GitHub dan lakukan Hard Refresh (Ctrl + F5).</div>';
+        }
         break;
       case 'artikel':
         updateTopbarHeader('Artikel & Pengetahuan', 'Artikel edukasi, tips budidaya, fakta ilmiah, dan inovasi pertanian berbasis KKA');
